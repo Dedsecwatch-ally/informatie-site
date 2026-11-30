@@ -87,10 +87,10 @@ function dom() {
     const pull = p > 0.845 && p < 0.929; dark = k < 0.82 && !pull && r.bottom > 80;
     if (p < 0.97) set(cineBits.g, '--v', 'hidden');
   }
-  if (deckUI?.dark?.()) dark = true;
   const sr = sR, nr = nR; if (sr.top < 60) dark = false; if (nr.top < 60) dark = true; root.classList.toggle('over-foot', sr.top < 60 && nr.top >= 60 && !nav.isOpen());
   if (nav.isOpen()) dark = false;
   if (hello) root.classList.toggle('in-field', !nav.isOpen() && hR.bottom > 46);
+  else if (deckUI) root.classList.toggle('in-field', !nav.isOpen() && sr.top >= 60 && nr.top >= 60 && deckUI.onField());
   if (root.dataset.tone !== (dark ? 'dark' : 'light')) root.dataset.tone = dark ? 'dark' : 'light';
   if (voy) {
     const v = S.v = clamp(-vR.top / Math.max(1, vR.height - vh)) * 6, W = innerWidth, tt = tR.top; S.team = tt < vh * 0.55 ? ss(vh * 0.55, 0, tt) + 0.002 : 0; S.out = ss(vh, vh * 0.58, tt);
