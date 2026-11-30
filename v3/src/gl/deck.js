@@ -5,7 +5,7 @@ import { VN3 } from './glsl.js';
 import { FLIP, STEP } from '../ui/deck.js';
 
 // "Areas of expertise": four cards, a ribbon behind them and a field of dots. World units are CSS pixels, z = 0 is the page.
-export const INK = '#0E0F14';
+export const INK = '#1A2FFB'; // same blue as the contact page (--field)
 // The circle of ink that opens from the deck, shared by the page background and the dots.
 export const WIPE = /* glsl */`uniform vec4 uFlood; uniform vec2 uVw;
 float stageInk(vec2 p){ return uFlood.w<.5?0.:1.-smoothstep(-1.,1.,length(p-uFlood.xy)-uFlood.z); }`;

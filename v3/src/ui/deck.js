@@ -21,8 +21,8 @@ export function deckPage(getLenis) {
     go(at(FLIP[0] + (FLIP[1] - FLIP[0]) * Math.min(1, STEP * i + 0.56)), end); if (small()) deck.scrollTo({ left: cards[i].offsetLeft - (deck.clientWidth - cards[i].offsetWidth) / 2, behavior: 'smooth' });
   }));
   const U = { sec, track, pin, deck, cards, small, hover: -1, mx: 0, my: 0, pulse: -1, px: 0, ink: 0, flood: 0, fx: 0, fy: 0 };
-  // is the header over the dark stage?
-  U.dark = () => { if (!still()) return !!U.inkH; const r = sec.getBoundingClientRect(); return r.top < 45 && r.bottom > 45; };
+  // is the header over the blue stage?
+  U.onField = () => { if (!still()) return !!U.inkH; const r = sec.getBoundingClientRect(); return r.top < 45 && r.bottom > 45; };
   if (still()) return U;
 
   // one scrubbed progress for everything up to the moment the section lets go
