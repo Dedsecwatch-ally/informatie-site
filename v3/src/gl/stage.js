@@ -24,7 +24,7 @@ export class Stage {
     Object.assign(this, opt);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.msaaCanvas !== false, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: /[?&]capture/.test(location.search) });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.dprMax = Math.min(devicePixelRatio || 1, this.low ? 1.25 : 1.75); this.dpr = this.dprMax;
+    this.dprTop = this.dprMax = Math.min(devicePixelRatio || 1, this.low ? 1.25 : 1.75); this.dpr = this.dprMax;
     const pm = new THREE.PMREMGenerator(r); this.env = pm.fromScene(studioScene(), 0.015).texture; this.envSoft = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
     this.fsScene = new THREE.Scene(); this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.fsScene.add(this.quad);
     const mk = (frag, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false });
@@ -45,13 +45,16 @@ export class Stage {
     this.perf = { n: 0, t: 0, good: 0, drops: 0, hold: 180 }; this.resize();
   }
   resize() {
-    const w = this.w = innerWidth, h = this.h = this.renderer.domElement.clientHeight || innerHeight; this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false);
+    const w = this.w = innerWidth, h = this.h = this.renderer.domElement.clientHeight || innerHeight, was = this.dprMax;
+    // never more than 2560 x 1440 pixels, whatever the window; a page that has not slowed down follows the limit both ways
+    this.dprMax = Math.min(this.dprTop, Math.sqrt((2560 * 1440) / Math.max(1, w * h))); this.dpr = this.dpr >= was ? this.dprMax : Math.min(this.dpr, this.dprMax);
+    this.renderer.setPixelRatio(this.dpr); this.renderer.setSize(w, h, false);
     const cw = Math.floor(w * this.dpr), ch = Math.floor(h * this.dpr); [this.rt, ...(this.mips || [])].forEach((x) => x?.dispose());
     // The dark scenes (HDR, MSAA, bloom, grain) are drawn into a buffer held to a pixel budget, then scaled to the screen.
     // On a large Retina window this is about half the pixels; the grain and bloom hide the difference, the GPU does not.
-    const k = Math.min(1, Math.sqrt((this.low ? 1.1e6 : 2.0e6) / Math.max(1, cw * ch))), pw = Math.max(2, Math.round(cw * k)), ph = Math.max(2, Math.round(ch * k));
+    const k = Math.min(1, Math.sqrt((this.low ? 1.1e6 : this.budget || 2.0e6) / Math.max(1, cw * ch))), pw = Math.max(2, Math.round(cw * k)), ph = Math.max(2, Math.round(ch * k));
     const o = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.low ? 0 : 4, resolveDepthBuffer: false, resolveStencilBuffer: false });
+    this.rt = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.low ? 0 : this.samples || 4, resolveDepthBuffer: false, resolveStencilBuffer: false });
     this.mips = [1, 2, 3, 4, 5].map((i) => new THREE.WebGLRenderTarget(Math.max(2, pw >> i), Math.max(2, ph >> i), o)); this.ups = this.ups?.forEach((x) => x.dispose()); this.ups = [1, 2, 3, 4].map((i) => new THREE.WebGLRenderTarget(Math.max(2, pw >> i), Math.max(2, ph >> i), o));
     this.final.uniforms.uRes.value.set(pw, ph);
   }

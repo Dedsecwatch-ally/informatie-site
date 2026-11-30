@@ -23,11 +23,13 @@ const LIQUID = H + `uniform sampler2D tS,tD; uniform vec2 px; uniform float uAsp
     float a=smoothstep(.0016,.016,m); gl_FragColor=vec4(mix(texture2D(tS,vUv).rgb,c,a),1.); }`;
 
 export class Fluid {
-  constructor(stage) {
-    this.stage = stage; this.level = 0; this.awake = false; this.idle = 9; this.q = []; this.slow = 0; this.w = this.h = 0;
+  constructor(stage, iter = 20, level = 0) {
+    this.iter = iter; this.stage = stage; this.level = level; this.awake = false; this.idle = 9; this.q = []; this.slow = this.good = this.tries = 0; this.w = this.h = 0;
     const v2 = () => ({ value: new THREE.Vector2() }), n = () => ({ value: null }), f = () => ({ value: 0 }), mk = (s, u) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: s, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     this.m = { splat: mk(SPLAT, { t: n(), uAsp: f(), uR: f(), uP: v2(), uV: { value: new THREE.Vector3() } }), adv: mk(ADVECT, { t: n(), v: n(), px: v2(), dt: f(), k: f() }), curl: mk(CURL, { v: n(), px: v2() }), vort: mk(VORT, { v: n(), c: n(), px: v2(), uC: { value: 25 }, dt: f() }), div: mk(DIV, { v: n(), px: v2() }), pres: mk(PRES, { p: n(), d: n(), px: v2() }), grad: mk(GRAD, { p: n(), v: n(), px: v2() }), out: mk(LIQUID, { tS: n(), tD: n(), px: v2(), uAsp: f(), uDark: f() }) };
   }
+  // compiled and allocated in a quiet moment, so the first movement of the pointer does not stall
+  warm() { const st = this.stage, r = st.renderer; for (const m of Object.values(this.m)) { st.quad.material = m; r.compile(st.fsScene, st.fsCam); } if (!this.vel) this.build(); }
   build() {
     const st = this.stage; this.free(); this.w = st.w; this.h = st.h; const a = st.w / st.h, size = (r) => (a > 1 ? [Math.round(r * a), r] : [r, Math.round(r / a)]), rt = ([w, h]) => new THREE.WebGLRenderTarget(w, h, { type: HF, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), pair = (s) => { let x = rt(s), y = rt(s); return { get a() { return x; }, get b() { return y; }, swap() { [x, y] = [y, x]; }, all: [x, y], px: new THREE.Vector2(1 / s[0], 1 / s[1]) }; }, V = size(this.level ? 64 : 128), D = size(this.level ? 256 : 512);
     this.vel = pair(V); this.den = pair(D); this.pr = pair(V); this.cu = rt(V); this.dv = rt(V); const c = st.renderer.domElement; this.snap = new THREE.FramebufferTexture(c.width, c.height); this.snap.minFilter = this.snap.magFilter = THREE.LinearFilter; st.renderer.copyFramebufferToTexture(this.snap); this.clear();
@@ -35,21 +37,22 @@ export class Fluid {
   free() { [...(this.vel?.all || []), ...(this.den?.all || []), ...(this.pr?.all || []), this.cu, this.dv, this.snap].forEach((x) => x?.dispose()); }
   clear() { const r = this.stage.renderer; r.setClearColor(0, 1); [...this.vel.all, ...this.den.all, ...this.pr.all].forEach((t) => { r.setRenderTarget(t); r.clear(); }); r.setRenderTarget(null); this.awake = false; this.q.length = 0; this.trail = []; }
   // pointer, in CSS pixels
-  move(x, y, off) { const X = x / innerWidth, Y = 1 - y / innerHeight; if (off || this.px === undefined) { this.px = off ? undefined : X; this.py = Y; return; } const dx = X - this.px, dy = Y - this.py; this.px = X; this.py = Y; if (this.level > 1 || Math.abs(dx) + Math.abs(dy) < 1e-5) return; this.q.push([X, Y, dx, dy]); (this.trail ||= []).push([X, Y, 0], [X - dx, Y - dy, 0]); if (this.trail.length > 400) this.trail.splice(0, 2); if (this.q.length > 12) this.q.shift(); this.idle = 0; this.awake = true; }
+  move(x, y, off) { const X = x / innerWidth, Y = 1 - y / innerHeight; if (off || this.px === undefined) { this.px = off ? undefined : X; this.py = Y; return; } const dx = X - this.px, dy = Y - this.py; this.px = X; this.py = Y; if (Math.abs(dx) + Math.abs(dy) < 1e-5) return; this.q.push([X, Y, dx, dy]); (this.trail ||= []).push([X, Y, 0], [X - dx, Y - dy, 0]); if (this.trail.length > 400) this.trail.splice(0, 2); if (this.q.length > 12) this.q.shift(); this.idle = 0; this.awake = true; }
   leave() { this.px = undefined; }
   splat(target, x, y, vx, vy, vz, r) { const u = this.m.splat.uniforms; u.t.value = target.a.texture; u.uAsp.value = this.w / this.h; u.uR.value = r; u.uP.value.set(x, y); u.uV.value.set(vx, vy, vz); this.stage.blit(this.m.splat, target.b); target.swap(); }
   frame(dt, dark) {
-    if (!this.awake || this.level > 1) return; const st = this.stage, M = this.m, b = (m, t) => st.blit(m, t), c = st.renderer.domElement; if (this.w !== st.w || this.h !== st.h || !this.snap || this.snap.image.width !== c.width || this.snap.image.height !== c.height) { const q = this.q.slice(); this.build(); this.q = q; this.awake = true; }
+    if (!this.awake) return; const st = this.stage, M = this.m, b = (m, t) => st.blit(m, t), c = st.renderer.domElement; if (this.w !== st.w || this.h !== st.h || !this.snap || this.snap.image.width !== c.width || this.snap.image.height !== c.height) { const q = this.q.slice(); this.build(); this.q = q; this.awake = true; }
     this.idle += dt; if (this.idle > 1.9) { this.clear(); return; }
-    // governor: smaller first, then off
-    this.slow = dt > 0.0225 ? this.slow + 1 : Math.max(0, this.slow - 0.5); if (this.slow > 40) { this.slow = 0; this.level++; if (this.level > 1) { this.free(); this.awake = false; return; } this.build(); return; }
+    // governor: smaller under load, full size again once it is smooth; never off
+    if (dt < 0.1) { if (dt > 0.0225) { this.slow++; this.good = 0; } else { this.slow = Math.max(0, this.slow - 0.5); this.good++; } } // a single stall (loading, a resize) says nothing about load
+    if (this.slow > 40 && this.level === 0) { this.slow = this.good = 0; this.level = 1; this.build(); return; } if (this.level === 1 && this.good > 900 && this.tries < 2) { this.good = 0; this.tries++; this.level = 0; this.build(); return; }
     const s = Math.min(dt, 0.0167 * 1.6), asp = this.w / this.h, R = 0.00034 * (asp > 1 ? 1 : asp);
     for (const [x, y, dx, dy] of this.q) { const sp = Math.hypot(dx * asp, dy), n = Math.min(6, 1 + Math.floor(sp / 0.016)); for (let i = 1; i <= n; i++) { const k = i / n, X = x - dx * (1 - k), Y = y - dy * (1 - k); this.splat(this.vel, X, Y, (dx * asp * 3000) / n, (dy * 3000) / n, 0, R); this.splat(this.den, X, Y, Math.min(0.95, 0.30 + sp * 15) / Math.sqrt(n), 0, 0, R * 0.62); } } this.q.length = 0;
     // only the area the trail can have reached is copied and redrawn
     this.trail = (this.trail || []).filter((p) => (p[2] += dt) < 1.9); let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of this.trail) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const mg = 0.11, cw = c.width, ch = c.height, bx = Math.max(0, Math.floor((x0 - mg / asp) * cw)), by = Math.max(0, Math.floor((y0 - mg) * ch)), bw = Math.min(cw, Math.ceil((x1 + mg / asp) * cw)) - bx, bh = Math.min(ch, Math.ceil((y1 + mg) * ch)) - by;
     const set = (m, o) => { for (const k in o) { const u = m.uniforms[k]; if (u.value?.isVector2) u.value.copy(o[k]); else u.value = o[k]; } return m; }, px = this.vel.px;
     b(set(M.curl, { v: this.vel.a.texture, px }), this.cu); b(set(M.vort, { v: this.vel.a.texture, c: this.cu.texture, px, dt: s }), this.vel.b); this.vel.swap();
-    b(set(M.div, { v: this.vel.a.texture, px }), this.dv); for (let i = 0; i < 20; i++) { b(set(M.pres, { p: this.pr.a.texture, d: this.dv.texture, px }), this.pr.b); this.pr.swap(); }
+    b(set(M.div, { v: this.vel.a.texture, px }), this.dv); for (let i = 0; i < (this.level ? Math.min(8, this.iter) : this.iter); i++) { b(set(M.pres, { p: this.pr.a.texture, d: this.dv.texture, px }), this.pr.b); this.pr.swap(); }
     b(set(M.grad, { p: this.pr.a.texture, v: this.vel.a.texture, px }), this.vel.b); this.vel.swap();
     b(set(M.adv, { t: this.vel.a.texture, v: this.vel.a.texture, px, dt: s, k: Math.pow(0.97, dt * 60) }), this.vel.b); this.vel.swap(); b(set(M.adv, { t: this.den.a.texture, v: this.vel.a.texture, px, dt: s, k: Math.pow(0.95, dt * 60) }), this.den.b); this.den.swap();
     // bend the finished frame

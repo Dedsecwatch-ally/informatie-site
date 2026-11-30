@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FS_VERT, ENC } from './glsl.js';
 
-// The lens around the beam: bloom and god rays at half resolution, everything else in one fullscreen pass.
+// The lens around the beam: bloom at half and god rays at quarter resolution, everything else in one fullscreen pass.
 // w (0 to 1) blends the whole treatment in, so the scenes before and after keep their own look.
 const HF = THREE.HalfFloatType, MIPS = 6;
 export class Lens {
@@ -23,7 +23,7 @@ export class Lens {
         vec2 A=uL*vec2(asp,1.),B=uG*vec2(asp,1.),P=uv*vec2(asp,1.),ab=B-A; float tt=clamp(dot(P-A,ab)/max(dot(ab,ab),1e-4),0.,1.); float ax=length(P-A-ab*tt);
         // the outer fifth of the frame softens, and a little more where it is off the figure's focus; the beam and figure stay sharp
         vec3 col=tap(uv,ca); float m=max(abs(c.x),abs(c.y))*2.; float e=smoothstep(.72,1.02,m)*smoothstep(.05,.24,ax)*uSoft*uW; e*=.65+.35*clamp(abs(uFocus/z-1.)*1.6,0.,1.);
-        if(e>.02){ float r=e*uRes.y/900.*6.5,a=h(gl_FragCoord.xy)*6.283; vec3 s=col; for(int i=1;i<=14;i++){ float q=a+float(i)*2.39996; s+=tap(uv+vec2(cos(q),sin(q))*sqrt(float(i)/14.)*r/uRes,ca); } col=s/15.; }
+        if(e>.02){ float r=e*uRes.y/900.*6.5,a=h(gl_FragCoord.xy)*6.283; vec3 s=col; for(int i=1;i<=9;i++){ float q=a+float(i)*2.39996; s+=tap(uv+vec2(cos(q),sin(q))*sqrt(float(i)/9.)*r/uRes,ca); } col=s/10.; }
         // exp2 haze, lifted near the beam where the light scatters in it
         float fog=(1.-exp(-pow(z*.019,2.)))*mix(1.,.22,sky); float near=exp(-ax*ax*26.)*.75+exp(-ax*3.4)*.5; vec3 hz=vec3(.50,.57,.67); col=mix(col,hz*.020*uHaze,fog*.35*uW); col+=hz*near*(.018+.05*fog)*uHaze*uW;
         col+=texture2D(ry,uv).rgb*vec3(.86,.92,1.)*uRay*uW*mix(.10,1.,smoothstep(uG.y-.05,uG.y+.02,uv.y)); /* the ground stops the light */ col+=texture2D(bl,uv).rgb*uBloom;
@@ -37,11 +37,11 @@ export class Lens {
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true; this.a = new THREE.Vector3(); this.b = new THREE.Vector3();
   }
   // LOW drops god rays and edge blur, MEDIUM halves the ray samples
-  tier() { const st = this.stage; return st.low ? 0 : st.coarse || (navigator.hardwareConcurrency || 8) < 8 || st.perf.drops > 0 ? 1 : 2; }
+  tier() { const st = this.stage; return st.low ? 0 : st.coarse || st.perf.drops > 0 ? 1 : 2; }
   size() {
     const { rt: s, low } = this.stage, W = s.width, H = s.height; if (this.rt && this.rt.width === W && this.rt.height === H) return; [this.rt, this.rayRT, this.preRT, ...(this.m || []), ...(this.u || [])].forEach((x) => x?.dispose()); this.rt?.depthTexture.dispose();
     const o = { type: HF, depthBuffer: false }, q = (i) => new THREE.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o);
-    this.rt = new THREE.WebGLRenderTarget(W, H, { type: HF, samples: low ? 0 : 2, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); this.m = Array.from({ length: MIPS }, (_, i) => q(i + 1)); this.u = Array.from({ length: MIPS - 1 }, (_, i) => q(i + 1)); this.rayRT = low ? null : q(1); this.preRT = low ? null : q(3);
+    this.rt = new THREE.WebGLRenderTarget(W, H, { type: HF, samples: low ? 0 : 2, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); this.m = Array.from({ length: MIPS }, (_, i) => q(i + 1)); this.u = Array.from({ length: MIPS - 1 }, (_, i) => q(i + 1)); this.rayRT = low ? null : q(2); this.preRT = low ? null : q(3);
   }
   render(scene, cam, p) {
     this.size(); const st = this.stage, r = st.renderer, asp = st.w / st.h, tier = this.tier(), F = this.final.uniforms;
@@ -51,7 +51,7 @@ export class Lens {
     // the light and the foot of the beam on screen, this frame
     const L = this.a.copy(p.light).project(cam), G = this.b.copy(p.ground).project(cam); F.uL.value.set(L.x * 0.5 + 0.5, L.y * 0.5 + 0.5); F.uG.value.set(G.x * 0.5 + 0.5, G.y * 0.5 + 0.5);
     const far = Math.max(Math.abs(L.x) - 1, Math.abs(L.y) - 1, 0); F.uLight.value = 1 - Math.min(1, Math.max(0, (far - 0.12) / 0.4)); // fades as the light leaves the frame
-    if (tier > 0) { const e = this.pre.uniforms, u = this.rays.uniforms; e.t.value = this.rt.texture; e.d.value = this.rt.depthTexture; e.uNear.value = cam.near; e.uFar.value = cam.far; e.uLz.value = p.focus * 1.1; st.blit(this.pre, this.preRT); u.t.value = this.preRT.texture; u.uL.value.copy(F.uL.value); u.uAsp.value = asp; u.uN.value = tier === 2 ? 60 : 30; u.uI.value = p.glow; u.uT.value = p.still ? 0 : (st.time % 10) * 7; st.blit(this.rays, this.rayRT); }
+    if (tier > 0) { const e = this.pre.uniforms, u = this.rays.uniforms; e.t.value = this.rt.texture; e.d.value = this.rt.depthTexture; e.uNear.value = cam.near; e.uFar.value = cam.far; e.uLz.value = p.focus * 1.1; st.blit(this.pre, this.preRT); u.t.value = this.preRT.texture; u.uL.value.copy(F.uL.value); u.uAsp.value = asp; u.uN.value = tier === 2 ? 40 : 28; u.uI.value = p.glow; u.uT.value = p.still ? 0 : (st.time % 10) * 7; st.blit(this.rays, this.rayRT); }
     F.t.value = this.rt.texture; F.d.value = this.rt.depthTexture; F.bl.value = src.texture; F.ry.value = tier > 0 ? this.rayRT.texture : this.black; F.uRes.value.set(this.rt.width, this.rt.height); F.uTime.value = st.time; F.uNear.value = cam.near; F.uFar.value = cam.far; F.uSoft.value = tier > 0 ? 1 : 0; F.uFocus.value = p.focus;
     F.uW.value = p.w; F.uBloom.value = p.bloom; F.uHalo.value = p.halo; F.uGhost.value = p.ghost; F.uRay.value = p.ray; F.uHaze.value = p.haze; F.uExp0.value = p.exp0; F.uRgb0.value = p.rgb0; F.uVig0.value = p.vig0; st.blit(this.final);
   }

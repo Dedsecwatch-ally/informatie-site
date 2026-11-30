@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import Lenis from 'lenis';
-import { $, $$, root, isStatic, fine, clamp } from './ui/dom.js';
+import { $, $$, root, isStatic, fine, mobile, clamp } from './ui/dom.js';
 import { rolls, loader, menu, news, cursor, soundToggle, routes, turnPages, landing } from './ui/chrome.js';
 import { sound } from './ui/sound.js';
 import { whatPage } from './ui/what.js';
@@ -10,7 +10,7 @@ import { scrollfx } from './ui/scrollfx.js';
 import { watchLinks } from './ui/prefetch.js';
 
 window.__booted = true;
-const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4;
+const coarse = matchMedia('(pointer: coarse)').matches, low = mobile;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const PAGE = root.dataset.page, debug = import.meta.env.DEV || /[?&]capture/.test(location.search);
 let progress = 0.02, onOpen = null;
@@ -53,6 +53,7 @@ const showPerson = (i) => { person = i; ['.who-l', '.who-r', '.team-stills'].for
 if (teamBtn) { showPerson(0); teamBtn.addEventListener('click', () => { showPerson((person + 1) % 4); onPerson?.(person); }); }
 
 /* ---------- scroll choreography in the DOM ---------- */
+const cineEnd = $('.cine-end');
 const head = $('.work-head'), headS = head && $('h2 span', head), grid = $('.work-grid'), bar = $('.work-bar'), barS = bar && $('span', bar), cards = $$('.card'), cine = $('.cine'), hello = $('.hello'), phil = $('.phil'), phLead = $('.phil-pin .lead'), site = $('.site') || $('.next'), tick = $('.tick');
 const cineBits = cine && { h: $('.cine-h'), w: $('.cine-word'), l: $$('.cine-lines li'), g: $('.cine-go'), s: $$('.cine-stills .still') };
 const voy = $('.voyage') && { el: $('.voyage'), a: $$('.planet-a .w'), b: $$('.planet-b .w'), A: $('.line-a'), B: $('.line-b'), la: $$('.line-a .w'), lb: $$('.line-b .w'), mark: $('.swoosh-at'), cue: $('.cue.right'), two: $('.v-two'), three: $('.v-three'), team: $('.team') };
@@ -83,6 +84,8 @@ function dom() {
     set(b.w, '--o', (still ? ss(0.15, 0.17, p) * (1 - ss(0.27, 0.31, p)) : 0).toFixed(3));
     b.l.forEach((l, i) => { const m = (CH[i] + CH[i + 1]) / 2, k = 1 - ss(0.024, 0.05, Math.abs(p - m)); set(l, '--o', k.toFixed(3)); set(l, '--ty', ((m - p) * 400).toFixed(1) + 'px'); set(l, 'visibility', k > 0.01 ? 'visible' : 'hidden'); });
     const go = ss(0.982, 0.994, p); set(b.g, '--o', go.toFixed(3)); set(b.g, '--v', go > 0.02 ? 'visible' : 'hidden');
+    const e1 = ss(0.95, 0.972, p), e2 = ss(0.958, 0.98, p);
+    set(cineEnd, '--o', Math.max(e1, still ? ss(0.97, 0.99, p) : 0).toFixed(3)); set(cineEnd, '--o1', e1.toFixed(3)); set(cineEnd, '--o2', e2.toFixed(3)); set(cineEnd, '--v', e1 > 0.01 || still ? 'visible' : 'hidden');
     if (still) { const at = [0.25, 0.33, 0.44, 0.545, 0.65, 0.78, 0.91, 0.99]; b.s.forEach((im, i) => { const lo = i ? (at[i - 1] + at[i]) / 2 : -1, hi = i < 7 ? (at[i] + at[i + 1]) / 2 : 2; set(im, '--o', (ss(lo - 0.02, lo + 0.02, p) * (1 - ss(hi - 0.02, hi + 0.02, p))).toFixed(3)); }); }
     const pull = p > 0.845 && p < 0.929; dark = k < 0.82 && !pull && r.bottom > 80;
     if (p < 0.97) set(cineBits.g, '--v', 'hidden');
@@ -132,7 +135,7 @@ async function boot() {
   if (isStatic()) { progress = 1; return; }
   let what = null, globe = null, fluid = null, stage, win = null, page = null, hero = null, cin = null, who = null, cinLoading = null;
   try {
-    const { Stage } = await import('./gl/stage.js'); if (opening) job(0.12); else progress = 0.35; stage = new Stage($('#gl'), { low, coarse, msaaCanvas: PAGE !== 'who' }); stage.time = 0;
+    const { Stage } = await import('./gl/stage.js'); if (opening) job(0.12); else progress = 0.35; stage = new Stage($('#gl'), { low, coarse, msaaCanvas: PAGE !== 'who', ...(PAGE === 'who' && { budget: 1.35e6, samples: 2 }) }); stage.time = 0;
     if (PAGE === 'who') { const { Who } = await import('./gl/who.js'); who = new Who(stage); await who.init(); onPerson = (i) => who.show(i); }
     else { const { Page } = await import('./gl/page.js'); page = new Page(stage); }
     if (!opening) progress = 0.6;
@@ -153,8 +156,8 @@ async function boot() {
   const loadCine = () => (cinLoading ||= import('./gl/cine.js').then(async ({ Cine }) => { const c = new Cine(stage); await c.init(); cin = c; return c; }).catch(console.error));
   if (cine) new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); loadCine(); } }, { rootMargin: '350% 0px' }).observe(cine);
   let rz, lw = innerWidth; const onSize = () => { stage.resize(); page?.resize(); sizeHero(); }; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (coarse && innerWidth === lw) return; lw = innerWidth; onSize(); }, 120); });
-  // liquid trail: hover pointers on capable machines only
-  if (fine && !low) import('./gl/fluid.js').then(({ Fluid }) => { const f = new Fluid(stage), skip = (t) => S.reel || page?.full > 0 || nav.isOpen() || !!t?.closest?.('input,textarea,select,video,dialog,.menu,.field,.reel-play'); fluid = f; addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') f.move(e.clientX, e.clientY, skip(e.target)); }, { passive: true }); document.addEventListener('mouseleave', () => f.leave()); if (debug) window.__fluid = f; }).catch(console.error);
+  // liquid trail: every hover pointer, in its lighter form on tablets
+  if (fine) import('./gl/fluid.js').then(({ Fluid }) => { const f = new Fluid(stage, PAGE === 'who' ? 16 : 20, low ? 1 : 0), skip = (t) => S.reel || page?.full > 0 || nav.isOpen() || !!t?.closest?.('input,textarea,select,video,dialog,.menu,.field,.reel-play'); fluid = f; (window.requestIdleCallback || setTimeout)(() => f.warm()); addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') f.move(e.clientX, e.clientY, skip(e.target)); }, { passive: true }); document.addEventListener('mouseleave', () => f.leave()); if (debug) window.__fluid = f; }).catch(console.error);
   // pointer and touch
   let nx = 0, ny = 0; const card = $('[data-hero]');
   const move = (x, y) => { nx = (x / innerWidth) * 2 - 1; ny = 1 - (y / innerHeight) * 2; cin?.ptr.set(nx, ny); who?.point(nx, ny); what?.ptr.set(nx, ny); if (hero && card) { const r = card.getBoundingClientRect(), u = (x - r.left) / r.width, v = 1 - (y - r.top) / r.height; if (u > 0 && u < 1 && v > 0 && v < 1) hero.pointer(u, v); else hero.pointer(null); } };

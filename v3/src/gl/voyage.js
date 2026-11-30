@@ -31,8 +31,8 @@ export class Voyage {
 
   async cloud(sc) {
     const N = this.stage.low ? 50000 : 150000, P = new Float32Array(N * 3), R = new Float32Array(N * 4);
-    for (let i = 0; i < N; i++) { if (i % 4000 === 0) await breathe(); const a = Math.random() * 6.2832, z = Math.random() * 2 - 1, q = Math.sqrt(1 - z * z), r = Math.pow(Math.random(), 0.62); P.set([Math.cos(a) * q * r, z * r, Math.sin(a) * q * r], i * 3); R.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.BufferAttribute(R, 4));
+    for (let i = 0; i < N; i++) { if (i % 4000 === 0) await breathe(); const a = Math.random() * 6.2832, z = Math.random() * 2 - 1, q = Math.sqrt(1 - z * z), r = Math.pow(Math.random(), 0.62); P.set([Math.cos(a) * q * r, z * r, Math.sin(a) * q * r], i * 3); R.set([Math.random(), i < N * 0.2 ? 0.8 + Math.random() * 0.2 : Math.random() * 0.8, Math.random(), Math.random()], i * 4); } // the fifth that forms the core comes first
+    this.nCore = Math.ceil(N * 0.2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.BufferAttribute(R, 4));
     const U = this.cU = { uTime: { value: 0 }, uB: { value: 0 }, uC: { value: V(0, 26, 0) }, uS: { value: 1 }, uBeam: { value: 0 }, uW: { value: 1 }, uPtr: { value: new THREE.Vector2(9, 9) }, uAsp: { value: 1 }, uSw: { value: 0 }, uPx: { value: 1 }, uI: { value: 1 }, uVx: { value: 0 }, uSpin: { value: 0 }, uVerm: { value: new THREE.Color(VERM) } };
     this.pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec4 aR; uniform float uTime,uB,uS,uBeam,uW,uAsp,uSw,uPx,uI,uVx,uSpin; uniform vec3 uC,uVerm; uniform vec2 uPtr; varying vec3 vC; varying float vSoft; ${NOISE}
@@ -90,7 +90,7 @@ export class Voyage {
   }
 
   async figure(sc) {
-    const y = this.y0 = height(0, 0); this.man = await new Surveyor(this.stage.env).load(); this.man.pose = 'look'; this.man.root.position.set(0, y + 0.93, 0); this.man.root.scale.setScalar(0.86); this.man.root.rotation.y = -0.4; sc.add(this.man.root);
+    const y = this.y0 = height(0, 0); this.man = await new Surveyor(this.stage.env, { lite: true }).load(); this.man.pose = 'look'; this.man.root.position.set(0, y + 0.93, 0); this.man.root.scale.setScalar(0.86); this.man.root.rotation.y = -0.4; sc.add(this.man.root);
     this.manMats = []; this.man.root.traverse((o) => { if (o.isMesh) this.manMats.push([o.material, o.material.envMapIntensity]); });
     const s = this.spot = new THREE.SpotLight('#ffffff', 0, 80, 0.06, 0.8, 0); s.position.set(0, 40, 0); s.target.position.set(0, y, 0); s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(1024, 1024); sc.add(s, s.target);
   }
@@ -163,7 +163,7 @@ export class Voyage {
     cam.aspect = asp; cam.fov = port ? 50 : 38; cam.position.copy(pos); cam.lookAt(tgt); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); { const q = this._lq ||= V(0, 0, 0); q.set(0, 1.012, 0.5).unproject(cam).sub(cam.position); const k = -cam.position.z / q.z; this.light.set(0, Math.max(this.y0 + 6, cam.position.y + q.y * k), 0); } cam.rotateY((-this.tilt.x * 2 * Math.PI) / 180); cam.rotateX((this.tilt.y * 2 * Math.PI) / 180); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 
     // cloud, nebula, beam
-    const beam = E(1.5, 2.75), I = E(1.75, 3.1), off = 1 - E(3.12, 3.55), dark = E(2.3, 3.3); C.uTime.value = T; C.uB.value = bang; C.uC.value.set(0, lerp(25.8, 5.35, down), lerp(0, -0.2, down)); C.uS.value = lerp(1, 0.42, down) * (port ? 0.8 : 1); C.uBeam.value = beam; C.uW.value = lerp(1.5, 0.32, I); C.uPtr.value.copy(this.sp); C.uAsp.value = asp; C.uSw.value = this.swA; C.uPx.value = st.dpr * (st.h / 900); C.uI.value = lerp(1, 0.8, down) * off; this.pts.visible = off > 0.001;
+    const beam = E(1.5, 2.75), I = E(1.75, 3.1), off = 1 - E(3.12, 3.55), dark = E(2.3, 3.3); C.uTime.value = T; C.uB.value = bang; C.uC.value.set(0, lerp(25.8, 5.35, down), lerp(0, -0.2, down)); C.uS.value = lerp(1, 0.42, down) * (port ? 0.8 : 1); C.uBeam.value = beam; C.uW.value = lerp(1.5, 0.32, I); C.uPtr.value.copy(this.sp); C.uAsp.value = asp; C.uSw.value = this.swA; C.uPx.value = st.dpr * (st.h / 900); C.uI.value = lerp(1, 0.8, down) * off; this.pts.visible = off > 0.001; this.pts.geometry.setDrawRange(0, C.uVx.value >= 1 && beam <= 0 ? this.nCore : Infinity);
     // force: a steady spin with gusts, stirred further by the cursor
     const vx = E(0.5, 1.3), gust = 0.5 + 0.5 * Math.sin(T * 0.7) * Math.sin(T * 0.31 + 1), F = this.F = damp(this.F ?? 1, (0.75 + gust * 0.55 + Math.min(1, Math.abs(this.swirl)) * 1.1) * (1 + beam * 0.8), 2.5, dt); this.spin = (this.spin || 0) + dt * (0.55 + F * 0.55) * (1 + beam * 2.2); this.dT = (this.dT || 0) + dt * (0.45 + F * 0.75);
     C.uVx.value = vx; C.uSpin.value = this.spin; const fa = E(0.85, 1.4) * (1 - E(2.5, 3.15)), f = this.fU; this.wave = (this.wave ?? 0) + dt * (4.2 + F * 2); if (this.wave > 34) this.wave = 0; f.uTime.value = T; f.uT.value = this.dT; f.uSpin.value = this.spin; f.uF.value = F; f.uA.value = fa; f.uWave.value = this.wave; f.uWaveA.value = ss(0, 2.5, this.wave) * (1 - ss(13, 24, this.wave)); this.grit.visible = this.smoke.visible = fa > 0.002;

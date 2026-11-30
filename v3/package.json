@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4174 --strictPort",
-    "models": "node tools/build-models.mjs",
+    "models": "node tools/build-models.mjs && node tools/figure.mjs",
     "media": "node tools/render-media.mjs",
     "work": "node tools/build-work.mjs",
     "stills": "node tools/render-stills.mjs"

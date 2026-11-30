@@ -25,7 +25,7 @@ export class Word {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 1], [0.45, 0.8], [0.75, 0.25], [1, 0]].forEach(([s, a]) => gr.addColorStop(s, `rgba(0,0,0,${a})`)); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     this.haloMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), color: 0x000000, transparent: true, depthWrite: false, toneMapped: false, fog: false }); this.halo = new THREE.Group(); scene.add(this.halo);
     this.pads = PADS.map(([n, s, dy]) => { const o = new THREE.Sprite(this.haloMat); o.scale.setScalar(s * 0.84); o.renderOrder = 3; this.halo.add(o); return { o, n, dy }; });
-    this.parts = []; who.root.traverse((m) => { if (m.isMesh) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); this.parts.push(m); } });
+    this.parts = who.bounds; // one box per joint
   }
   // The statement, set like its HTML copy: two columns either side of the figure, or above and below it.
   layout(w, h) {

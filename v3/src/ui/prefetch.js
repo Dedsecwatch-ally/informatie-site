@@ -13,7 +13,7 @@ const PAGES = {
   },
   'who-we-are': {
     code: () => [import('../gl/stage.js'), import('../gl/who.js')],
-    files: ['./models/surveyor.glb', './models/person-1.bin', './models/person-2.bin', './models/person-3.bin', './models/person-4.bin'],
+    files: ['./models/surveyor-lite.glb', './models/person-1.bin', './models/person-2.bin', './models/person-3.bin', './models/person-4.bin'],
   },
   'what-we-do': {
     code: () => [import('../gl/stage.js'), import('../gl/page.js'), import('../gl/what.js')],
