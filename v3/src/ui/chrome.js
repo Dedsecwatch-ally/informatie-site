@@ -73,7 +73,7 @@ export function routes(lenis, closeMenu) {
 // Only fresh input counts, and the line drains if the visitor stops.
 export function turnPages(route) {
   const sec = $('.next'), next = $('[data-next]'), prev = $('[data-prev]'); let p = 0, side = 0, armed = false, last = 0, ty = null, done = false, hint = null;
-  if (prev) { hint = document.createElement('div'); hint.className = 'turn-back'; hint.setAttribute('aria-hidden', 'true'); hint.innerHTML = '<span></span><i><b></b></i>'; $('span', hint).textContent = `Keep scrolling up: ${prev.dataset.prev}`; document.body.append(hint); }
+  if (prev) { hint = document.createElement('div'); hint.className = 'turn-back t-label'; hint.setAttribute('aria-hidden', 'true'); hint.innerHTML = '<span></span><i><b></b></i>'; $('span', hint).textContent = `Keep scrolling up: ${prev.dataset.prev}`; document.body.append(hint); }
   const where = () => { const y = scrollY, end = innerHeight + y >= document.documentElement.scrollHeight - 3; return end ? 1 : y <= 2 && prev ? -1 : 0; };
   const busy = () => done || isStatic() || root.classList.contains('menu-open') || root.classList.contains('arriving') || root.classList.contains('loading') || !!$('dialog[open]');
   const add = (s, v) => { if (busy()) return; if (side !== s) { p = 0; side = s; } p = Math.max(0, Math.min(1, p + v)); if (p >= 1) { done = true; s > 0 ? route.go(next.href) : route.go(prev.href, 'back', true); } };
