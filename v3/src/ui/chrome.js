@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import { $, $$, root, isStatic, fine, store } from './dom.js';
 import { sound } from './sound.js';
+import { prefetch } from './prefetch.js';
 
 export function rollInto(el, t) { const sr = document.createElement('span'), r = document.createElement('span'); sr.className = 'sr'; sr.textContent = t; r.className = 'roll'; r.setAttribute('aria-hidden', 'true'); [...t].forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch; s.style.setProperty('--i', i); r.append(s); }); el.replaceChildren(sr, r); }
 export function rolls() { $$('[data-roll]').forEach((el) => { rollInto(el, el.textContent.trim()); if (el.dataset.dots) { const d = document.createElement('span'); d.className = 'dots'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<i></i>'; el.append(d); } }); }
@@ -47,14 +48,15 @@ export function routes(lenis, closeMenu) {
   const clear = () => { root.classList.remove('arriving'); delete root.dataset.route; gsap.set([cur, svg, path], { clearProps: 'all' }); };
   const go = (href, dir = 'fwd', atEnd = false) => {
     if (going) return; going = true; if (atEnd) store.set('land', 'end'); if (isStatic()) { location.href = href; return; }
-    store.set('route', dir); lenis?.stop(); tl?.kill(); tl = gsap.timeline({ onComplete() { location.href = href; } }).set(cur, { visibility: 'visible' }).to(cur, { opacity: 1, duration: 0.4, ease: 'power2.out' });
-    if (dir === 'back') tl.set(path, { strokeDashoffset: 0, fillOpacity: 1 }, 0).fromTo(svg, { scale: 0.1, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.95, ease: 'power3.inOut' }, 0.2).to(svg, { opacity: 1, duration: 0.35 }, 0.2);
-    else tl.set(svg, { scale: 1, opacity: 1 }, 0).fromTo(path, { strokeDashoffset: 1, fillOpacity: 0 }, { strokeDashoffset: 0, duration: 0.85, ease: 'power2.inOut' }, 0.15).to(path, { fillOpacity: 1, duration: 0.25 }, '-=0.12');
+    prefetch(href, true); store.set('route', dir); lenis?.stop(); tl?.kill(); tl = gsap.timeline({ onComplete() { location.href = href; } }).set(cur, { visibility: 'visible' }).to(cur, { opacity: 1, duration: 0.26, ease: 'power2.out' });
+    // the same film as before, about half as long: the next page is usually already downloaded by now
+    if (dir === 'back') tl.set(path, { strokeDashoffset: 0, fillOpacity: 1 }, 0).fromTo(svg, { scale: 0.1, opacity: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.55, ease: 'power3.inOut' }, 0.1).to(svg, { opacity: 1, duration: 0.22 }, 0.1);
+    else tl.set(svg, { scale: 1, opacity: 1 }, 0).fromTo(path, { strokeDashoffset: 1, fillOpacity: 0 }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.inOut' }, 0.08).to(path, { fillOpacity: 1, duration: 0.16 }, '-=0.08');
   };
   const arrive = () => {
     if (!root.classList.contains('arriving')) return; const dir = root.dataset.route || 'fwd'; store.del('route'); tl?.kill(); tl = gsap.timeline({ onComplete: clear }).set(cur, { animation: 'none', visibility: 'visible', opacity: 1 });
-    if (dir === 'back') tl.set(svg, { scale: 1, opacity: 1 }).fromTo(path, { strokeDashoffset: 0, fillOpacity: 1 }, { fillOpacity: 0, duration: 0.3 }, 0.1).to(path, { strokeDashoffset: 1, duration: 0.8, ease: 'power2.inOut' }, 0.22).to(cur, { opacity: 0, duration: 0.6, ease: 'power2.inOut' }, '-=0.35');
-    else tl.set(path, { strokeDashoffset: 0, fillOpacity: 1 }).fromTo(svg, { scale: 1, opacity: 1 }, { scale: 0.1, duration: 0.8, ease: 'power3.inOut', transformOrigin: '50% 50%' }, 0.1).to(svg, { opacity: 0, duration: 0.4 }, '-=0.1').to(cur, { opacity: 0, duration: 0.55, ease: 'power2.inOut' }, '<');
+    if (dir === 'back') tl.set(svg, { scale: 1, opacity: 1 }).fromTo(path, { strokeDashoffset: 0, fillOpacity: 1 }, { fillOpacity: 0, duration: 0.2 }, 0.04).to(path, { strokeDashoffset: 1, duration: 0.5, ease: 'power2.inOut' }, 0.1).to(cur, { opacity: 0, duration: 0.4, ease: 'power2.inOut' }, '-=0.25');
+    else tl.set(path, { strokeDashoffset: 0, fillOpacity: 1 }).fromTo(svg, { scale: 1, opacity: 1 }, { scale: 0.1, duration: 0.55, ease: 'power3.inOut', transformOrigin: '50% 50%' }, 0.04).to(svg, { opacity: 0, duration: 0.28 }, '-=0.08').to(cur, { opacity: 0, duration: 0.38, ease: 'power2.inOut' }, '<');
   };
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button || e.defaultPrevented) return; const u = new URL(a.href); if (u.origin !== location.origin) return;

@@ -21,6 +21,7 @@ export class Window {
     const g = this.g = ss(0.2, 1.1, x), rise = lerp(0.9, 1, ss(-0.95, -0.1, x)), top = Math.max(0, b.top), sw = s.offsetWidth * rise, sh = s.offsetHeight * rise, l = s.offsetLeft + (s.offsetWidth - sw) / 2, t = s.offsetTop + (s.offsetHeight - sh) / 2 + top;
     const u = this.mat.uniforms, m = Math.min(1, g * 1.0001); u.uRect.value.set(lerp(l, 0, m), lerp(t, 0, m), lerp(sw, w, m), lerp(sh, h, m)); u.uB.value = lerp(clamp(sw * 0.026, 9, 22), 0, ss(0.25, 0.95, g)); u.uR.value = lerp(clamp(sw * 0.046, 18, 40), 0, ss(0.4, 1, g)); u.uSh.value = 1 - ss(0.3, 0.9, g); u.uView.value.set(w, h); return g;
   }
-  target() { const st = this.stage, w = Math.floor(st.w * st.dpr), h = Math.floor(st.h * st.dpr); if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.mat.uniforms.t.value = this.rt.texture; } return this.rt; }
+  // the scene behind the window is drawn at the dark scenes' pixel budget, not full screen
+  target() { const st = this.stage, w = st.rt.width, h = st.rt.height; if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.mat.uniforms.t.value = this.rt.texture; } return this.rt; }
   draw(live) { this.mat.uniforms.uOn.value = live ? 1 : 0; this.stage.blit(this.mat); }
 }

@@ -7,6 +7,7 @@ import { whatPage } from './ui/what.js';
 import { workPage } from './ui/work.js';
 import { deckPage } from './ui/deck.js';
 import { scrollfx } from './ui/scrollfx.js';
+import { watchLinks } from './ui/prefetch.js';
 
 window.__booted = true;
 const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4;
@@ -20,7 +21,7 @@ if (PAGE === 'home' && !isStatic()) ['stage', 'page', 'hero', 'cine'].forEach((n
 loader(() => progress, () => onOpen?.()); rolls(); news(); soundToggle();
 let lenis = null;
 if (!isStatic()) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.9 }); gsap.ticker.add((t) => lenis?.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
-const nav = menu(lenis), route = routes(lenis, () => nav.close()); turnPages(route); landing(lenis); cursor();
+const nav = menu(lenis), route = routes(lenis, () => nav.close()); turnPages(route); landing(lenis); cursor(); if (!isStatic()) watchLinks();
 
 // Text split into lines and words: a plain copy for assistive tech, a split copy for the eye
 $$('[data-lines]').forEach((el) => {
@@ -59,31 +60,41 @@ const pin = (el) => { const r = el.getBoundingClientRect(); return clamp(-r.top 
 let deckUI = null;
 const S = { reel: false, cine: 0, k: 9, horizon: 0, cineOn: false, v: 0, team: 0, out: 0, sw: { x: 0, y: 0, w: 1 }, lit: 0.5, spark: 0 };
 const CH = [0.28, 0.385, 0.49, 0.595, 0.7], set = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; el.style.setProperty(k, v); } };
+// Elements the frame loop reads are looked up once, not every frame.
+const nextEl = $('.next'), reelEl = $('.reel'), reelPlay = $('.reel-play'), reelSlot = $('.reel-slot'), reelSpans = reelPlay ? $$('span', reelPlay) : [], reelPluses = $$('.reel-plus');
+let headM = null, voyGeo = null; const voyReset = () => { voyGeo = null; }; addEventListener('resize', voyReset); document.fonts?.ready.then(voyReset);
+// Every layout read happens first, before any style is written, so the browser lays the page out once per frame instead of once per section.
 function dom() {
-  const vh = innerHeight, y = scrollY; set(tick, '--p', (y / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4));
-  if (head && !isStatic()) { // the title shrinks into its own bar, and is only pinned once the grid begins
-    const g = grid.getBoundingClientRect(), on = g.top <= 0 && g.bottom > 0, e = on ? 1 : ss(0, 1, (vh * 0.55 - g.top) / (vh * 0.55)); bar.classList.toggle('on', on); head.classList.toggle('docked', on);
-    const headM = $('.line-mask', headS); if (!on && e > 0 && g.top < vh) { const a = headS.parentElement.getBoundingClientRect(), b = barS.getBoundingClientRect(), k = barS.offsetHeight / headS.offsetHeight, dx = headM ? +gsap.getProperty(headM, 'x') || 0 : 0; set(headS, 'transform', `translate(${((b.left - a.left) * e - dx * e * (1 + (k - 1) * e)).toFixed(1)}px,${((b.bottom - a.bottom) * e).toFixed(1)}px) scale(${(1 + (k - 1) * e).toFixed(4)})`); } else if (e === 0) set(headS, 'transform', 'none');
+  const vh = innerHeight, y = scrollY, still = isStatic();
+  const gR = head && !still ? grid.getBoundingClientRect() : null, cR = cine ? cine.getBoundingClientRect() : null, sR = site.getBoundingClientRect(), nR = nextEl.getBoundingClientRect(), hR = hello ? hello.getBoundingClientRect() : null;
+  const rR = !still && cineBits && reelEl ? reelEl.getBoundingClientRect() : null, slR = rR ? reelSlot.getBoundingClientRect() : null, vR = voy ? voy.el.getBoundingClientRect() : null, tR = voy ? voy.team.getBoundingClientRect() : null;
+  let hA = null, hB = null, hK = 1; if (gR && !(gR.top <= 0 && gR.bottom > 0) && gR.top < vh) { hA = headS.parentElement.getBoundingClientRect(); hB = barS.getBoundingClientRect(); hK = barS.offsetHeight / headS.offsetHeight; }
+  if (voy && !still && !voyGeo) voyGeo = { ax: voy.A.offsetLeft + Math.max(...voy.la.map((w) => w.offsetLeft + w.offsetWidth)) + 48, bl: voy.B.offsetLeft };
+  S.siteTop = sR.top;
+  if (gR) { // the title shrinks into its own bar, and is only pinned once the grid begins
+    const g = gR, on = g.top <= 0 && g.bottom > 0, e = on ? 1 : ss(0, 1, (vh * 0.55 - g.top) / (vh * 0.55)); bar.classList.toggle('on', on); head.classList.toggle('docked', on);
+    if (!headM?.isConnected) headM = $('.line-mask', headS); if (!on && e > 0 && g.top < vh && hA) { const a = hA, b = hB, k = hK, dx = headM ? +gsap.getProperty(headM, 'x') || 0 : 0; set(headS, 'transform', `translate(${((b.left - a.left) * e - dx * e * (1 + (k - 1) * e)).toFixed(1)}px,${((b.bottom - a.bottom) * e).toFixed(1)}px) scale(${(1 + (k - 1) * e).toFixed(4)})`); } else if (e === 0) set(headS, 'transform', 'none');
   }
+  set(tick, '--p', (y / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4));
   let dark = PAGE === 'who';
   if (cine) {
-    const p = pin(cine), r = cine.getBoundingClientRect(); S.cine = p; const k = r.top / vh; S.k = k; S.cineOn = k < (isStatic() ? 0.28 : 0.4); S.horizon = ss(-0.16, 0.42, k); root.classList.toggle('in-night', !isStatic() && p > 0.929 && p < 0.965); const b = cineBits;
+    const r = cR, p = clamp(-r.top / Math.max(1, r.height - vh)); S.cine = p; const k = r.top / vh; S.k = k; S.cineOn = k < (still ? 0.28 : 0.4); S.horizon = ss(-0.16, 0.42, k); root.classList.toggle('in-night', !still && p > 0.929 && p < 0.965); const b = cineBits;
     root.classList.toggle('in-room', p > 0.705 && p < 0.84 && S.cineOn); set(b.h, '--o', (S.cineOn ? ss(0.015, 0.06, p) * (1 - ss(0.112, 0.142, p)) : 0).toFixed(3));
-    set(b.w, '--o', (isStatic() ? ss(0.15, 0.17, p) * (1 - ss(0.27, 0.31, p)) : 0).toFixed(3));
+    set(b.w, '--o', (still ? ss(0.15, 0.17, p) * (1 - ss(0.27, 0.31, p)) : 0).toFixed(3));
     b.l.forEach((l, i) => { const m = (CH[i] + CH[i + 1]) / 2, k = 1 - ss(0.024, 0.05, Math.abs(p - m)); set(l, '--o', k.toFixed(3)); set(l, '--ty', ((m - p) * 400).toFixed(1) + 'px'); set(l, 'visibility', k > 0.01 ? 'visible' : 'hidden'); });
     const go = ss(0.982, 0.994, p); set(b.g, '--o', go.toFixed(3)); set(b.g, '--v', go > 0.02 ? 'visible' : 'hidden');
-    if (isStatic()) { const at = [0.25, 0.33, 0.44, 0.545, 0.65, 0.78, 0.91, 0.99]; b.s.forEach((im, i) => { const lo = i ? (at[i - 1] + at[i]) / 2 : -1, hi = i < 7 ? (at[i] + at[i + 1]) / 2 : 2; set(im, '--o', (ss(lo - 0.02, lo + 0.02, p) * (1 - ss(hi - 0.02, hi + 0.02, p))).toFixed(3)); }); }
+    if (still) { const at = [0.25, 0.33, 0.44, 0.545, 0.65, 0.78, 0.91, 0.99]; b.s.forEach((im, i) => { const lo = i ? (at[i - 1] + at[i]) / 2 : -1, hi = i < 7 ? (at[i] + at[i + 1]) / 2 : 2; set(im, '--o', (ss(lo - 0.02, lo + 0.02, p) * (1 - ss(hi - 0.02, hi + 0.02, p))).toFixed(3)); }); }
     const pull = p > 0.845 && p < 0.929; dark = k < 0.82 && !pull && r.bottom > 80;
     if (p < 0.97) set(cineBits.g, '--v', 'hidden');
   }
   if (deckUI?.dark?.()) dark = true;
-  const sr = site.getBoundingClientRect(), nr = $('.next').getBoundingClientRect(); if (sr.top < 60) dark = false; if (nr.top < 60) dark = true; root.classList.toggle('over-foot', sr.top < 60 && nr.top >= 60 && !nav.isOpen());
+  const sr = sR, nr = nR; if (sr.top < 60) dark = false; if (nr.top < 60) dark = true; root.classList.toggle('over-foot', sr.top < 60 && nr.top >= 60 && !nav.isOpen());
   if (nav.isOpen()) dark = false;
-  if (hello) root.classList.toggle('in-field', !nav.isOpen() && hello.getBoundingClientRect().bottom > 46);
+  if (hello) root.classList.toggle('in-field', !nav.isOpen() && hR.bottom > 46);
   if (root.dataset.tone !== (dark ? 'dark' : 'light')) root.dataset.tone = dark ? 'dark' : 'light';
   if (voy) {
-    const v = S.v = pin(voy.el) * 6, W = innerWidth, tt = voy.team.getBoundingClientRect().top; S.team = tt < vh * 0.55 ? ss(vh * 0.55, 0, tt) + 0.002 : 0; S.out = ss(vh, vh * 0.58, tt);
-    if (!isStatic()) {
+    const v = S.v = clamp(-vR.top / Math.max(1, vR.height - vh)) * 6, W = innerWidth, tt = tR.top; S.team = tt < vh * 0.55 ? ss(vh * 0.55, 0, tt) + 0.002 : 0; S.out = ss(vh, vh * 0.58, tt);
+    if (!still) {
       const show = (el, on) => set(el, 'visibility', on ? 'visible' : 'hidden'); set(voy.cue, 'opacity', (1 - ss(0.05, 0.3, v)).toFixed(3)); show(voy.cue, v < 0.35); show(voy.two, v > 0.8 && v < 3.1); show(voy.three, v > 3.4);
       // scene 2: the left block leaves first, then the right, word by word
       [[voy.a, 2.0, -1], [voy.b, 2.48, 1]].forEach(([ws, at, dir]) => ws.forEach((w, i) => { const q = ss(0, 1, (v - at - (i / ws.length) * 0.3) / 0.22), n = ss(0, 1, (v - 0.95 - (i / ws.length) * 0.16) / 0.22); set(w, 'opacity', (n * (1 - q)).toFixed(3)); set(w, 'transform', `translate(${(dir * q * 110).toFixed(1)}px,${((1 - n) * 24).toFixed(1)}px)`); }));
@@ -92,12 +103,12 @@ function dom() {
       const go = ss(4.95, 5.92, v); set(voy.three, 'opacity', ss(3.42, 3.62, v).toFixed(3)); let lit = -1, edge = 0.5;
       voy.la.forEach((w, i) => set(w, '--o', ss(0, 1, (v - 3.6 - (i / voy.la.length) * 0.62) / 0.16).toFixed(3)));
       voy.lb.forEach((w, i) => { const o = ss(0, 1, (v - 4.36 - (i / voy.lb.length) * 0.56) / 0.14); set(w, '--o', o.toFixed(3)); if (o > 0.02) lit = i; });
-      const ax = voy.A.offsetLeft + Math.max(...voy.la.map((w) => w.offsetLeft + w.offsetWidth)) + 48, bl = voy.B.offsetLeft; set(voy.A, 'transform', `translateX(${(-go * ax).toFixed(1)}px)`);
+      const { ax, bl } = voyGeo; set(voy.A, 'transform', `translateX(${(-go * ax).toFixed(1)}px)`);
       const enter = 1 - ss(4.22, 4.95, v), bx = enter * (W - bl + 30) + go * (W * (W > 860 ? 0.2 : 0.06) - bl); set(voy.B, 'transform', `translateX(${bx.toFixed(1)}px)`);
       if (lit >= 0) { const r = voy.lb[lit].getBoundingClientRect(); edge = clamp((r.left + r.width / 2) / W); } S.lit += (edge - S.lit) * 0.12; S.spark = ss(4.3, 4.5, v) * (1 - ss(4.98, 5.3, v));
     }
   }
-  if (!isStatic() && cineBits) { const sl = $('.reel-play'), r = $('.reel').getBoundingClientRect(), k = clamp(1 - Math.abs(r.top) / (vh * 0.7)) ; const on = r.top <= 0 ? 1 : ss(0.1, 1, k); set(sl, '--x', '0px'); $$('span', sl).forEach((s, i) => set(s, '--x', `${((1 - on) * (i ? 26 : -26)).toFixed(2)}vw`)); set(sl, 'opacity', on.toFixed(3)); $$('.reel-plus').forEach((p) => set(p, 'opacity', ss(0.8, 1, on).toFixed(3))); S.reel = r.top < vh * 0.3 && r.bottom > 0; const sb = $('.reel-slot').getBoundingClientRect(); root.classList.toggle('over-reel', r.top <= 0 && sb.top < 30 && sb.bottom > 52 && !nav.isOpen()); }
+  if (rR) { const sl = reelPlay, r = rR, k = clamp(1 - Math.abs(r.top) / (vh * 0.7)) ; const on = r.top <= 0 ? 1 : ss(0.1, 1, k); set(sl, '--x', '0px'); reelSpans.forEach((s, i) => set(s, '--x', `${((1 - on) * (i ? 26 : -26)).toFixed(2)}vw`)); set(sl, 'opacity', on.toFixed(3)); reelPluses.forEach((p) => set(p, 'opacity', ss(0.8, 1, on).toFixed(3))); S.reel = r.top < vh * 0.3 && r.bottom > 0; const sb = slR; root.classList.toggle('over-reel', r.top <= 0 && sb.top < 30 && sb.bottom > 52 && !nav.isOpen()); }
 }
 const workUI = workPage(lenis);
 scrollfx(lenis);
@@ -153,7 +164,7 @@ async function boot() {
   // Each cinematic scene is drawn once, unseen, ahead of time so the cut to space does not stutter.
   const WARM = [0.07, 0.2, 0.4, 0.78, 0.92]; let warm = 0, wait = 0, warmed = null, smooth = 0, settle = null, ready = !opening && !hero;
   if (opening) {
-    const inTime = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]), nTex = low ? 4 : 12, tex = page.cards.length ? nTex : 0; onOpen = () => { stage.rest(); hero.leap(); };
+    const inTime = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]), nTex = 4, tex = page.cards.length ? nTex : 0; onOpen = () => { stage.rest(); hero.leap(); };
     const all = [job(0.16, heroUp), job(0.06, document.fonts.ready), job(0.26, loadCine())];
     if (tex) { let k = 0; all.push(page.preload(tex, () => { if (k++ < tex) job(0.14 / tex); })); } else all.push(job(0.14, page.preload(0)));
     page.reel.setSize(64, 32); page.reel.render(); all.push(job(0.06)); // compiles the reel before it is needed
@@ -166,16 +177,16 @@ async function boot() {
     // nothing to draw behind an open menu or a film
     const cov = nav.isOpen() || (player?.open && film); covT = cov ? covT + dt : 0; if (cov && covT > 1.1 && !first) { stage.rest(); return; }
     try {
-      if (site.getBoundingClientRect().top > 30) {
+      const siteOn = S.siteTop > 30; if (siteOn) {
         if (who) who.render(S, dt);
         else if (S.cineOn && cin) cin.render(S.cine, dt, { earth: S.horizon });
         else if (S.cineOn) { const r = stage.renderer; r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); }
         else { if (what) { if (!/(loading|arriving)/.test(root.className)) what.enter(); what.update(dt, stage.time, whatUI.scroll()); } if (globe) { if (!/(loading|arriving)/.test(root.className)) globe.enter(); globe.update(dt, stage.time); } const heroOn = hero && scrollY < vh * 1.3; page.update(dt, lenis?.velocity || 0, hero?.out.texture); if (heroOn) { hero.update(dt, nx); hero.render(); } if (cin && warm < WARM.length && (!opening || warmed) && (wait = (wait + 1) % (warmed ? 1 : 4)) === 0) { cin.render(WARM[warm++], 0.016); if (warm === WARM.length) { cin.render(0, 0.016, { open: 0, earth: 1, target: win.target() }); win.draw(true); warmed?.(); } } page.render(); if (win) { const g = win.place(); if (phLead) { set(phLead, 'opacity', (1 - ss(0.02, 0.3, g)).toFixed(3)); set(phLead, 'transform', `translateX(${(ss(0, 0.5, g) * 12).toFixed(2)}vw)`); } if (win.on) { if (cin) cin.render(0, dt, { open: g, earth: S.horizon, target: win.target() }); win.draw(!!cin); } } }
       }
-      if (what && site.getBoundingClientRect().top > 30) { what.draw(stage.time); whatUI.labels(); }
-      if (globe && site.getBoundingClientRect().top > 30) globe.draw();
+      if (what && siteOn) { what.draw(stage.time); whatUI.labels(); }
+      if (globe && siteOn) globe.draw();
     } catch (e) { bail(e); hold = true; }
-    if (fluid && site.getBoundingClientRect().top > 30) try { fluid.frame(ms / 1000, root.dataset.tone === 'dark'); } catch (e) { console.error(e); fluid = null; }
+    if (fluid && S.siteTop > 30) try { fluid.frame(ms / 1000, root.dataset.tone === 'dark'); } catch (e) { console.error(e); fluid = null; }
     if (stage.adapt(dt)) { page?.resize(); }
     if (settle) { smooth = ms < 22 ? smooth + 1 : 0; if (smooth >= 10) { settle(); settle = null; } }
     // coming from another page, the curtain waits for the first scene to be whole

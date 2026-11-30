@@ -8,9 +8,11 @@ export class Who {
   constructor(stage) { this.stage = stage; this.ptr = new THREE.Vector2(); this.tilt = new THREE.Vector2(); this.ready = false; this.person = 0; this.mixT = 1; this.gU = { uPx: { value: 1 } }; }
   point(x, y) { this.ptr.set(x, y); this.voyage?.point(x, y); }
   async init() {
-    const st = this.stage; this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100); this.voyage = new Voyage(st); await this.voyage.init();
+    const st = this.stage; this.cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100); this.voyage = new Voyage(st);
+    // the portraits download while the journey is being built, not after it
+    const binsP = Promise.all([1, 2, 3, 4].map((i) => fetch(`./models/person-${i}.bin`).then((r) => r.arrayBuffer()))); binsP.catch(() => {}); await this.voyage.init();
     // Portraits
-    const bins = await Promise.all([1, 2, 3, 4].map((i) => fetch(`./models/person-${i}.bin`).then((r) => r.arrayBuffer()))); await new Promise((r) => setTimeout(r)); this.people = bins.map((b) => { const a = new Int16Array(b), n = a.length / 4, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = a[i * 4] / 16000; p[i * 4 + 1] = a[i * 4 + 1] / 16000; p[i * 4 + 2] = a[i * 4 + 2] / 16000; p[i * 4 + 3] = a[i * 4 + 3] / 32000; } return p; });
+    const bins = await binsP; await new Promise((r) => setTimeout(r)); this.people = bins.map((b) => { const a = new Int16Array(b), n = a.length / 4, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = a[i * 4] / 16000; p[i * 4 + 1] = a[i * 4 + 1] / 16000; p[i * 4 + 2] = a[i * 4 + 2] / 16000; p[i * 4 + 3] = a[i * 4 + 3] / 32000; } return p; });
     const n = this.people[0].length / 4, tg = new THREE.BufferGeometry(), rr = new Float32Array(n * 4).map(() => Math.random()); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); this.aFrom = new THREE.BufferAttribute(this.people[0].slice(), 4); this.aTo = new THREE.BufferAttribute(this.people[0].slice(), 4); tg.setAttribute('aF', this.aFrom); tg.setAttribute('aT', this.aTo); tg.setAttribute('aR', new THREE.BufferAttribute(rr, 4));
     this.tU = { uTime: { value: 0 }, uM: { value: 1 }, uPx: this.gU.uPx, uIn: { value: 0 }, uVerm: { value: new THREE.Color(VERM) } }; this.team = new THREE.Scene(); const vs = (streak) => `attribute vec4 aF,aT,aR; uniform float uTime,uM,uPx,uIn; uniform vec3 uVerm; varying vec3 vC; ${NOISE}
       void main(){ float k=smoothstep(aR.x*.55,aR.x*.55+.45,uM); vec4 f=mix(aF,aT,step(.5,k)); float out_=sin(k*3.14159); vec3 p=f.xyz; float burst=max(out_,1.-smoothstep(aR.y*.5,aR.y*.5+.5,uIn)); p+=curl(p*1.3+uTime*.1)*burst*.5; p.y+=burst*(1.2+aR.z*2.6)*(aR.w>.5?1.:-.7);
