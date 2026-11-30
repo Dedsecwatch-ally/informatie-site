@@ -5,15 +5,16 @@ import { root } from './dom.js';
 // Nothing here runs the next page; it only downloads what it will ask for.
 
 const BASIS = ['./basis/basis_transcoder.js', './basis/basis_transcoder.wasm'];
+// ?v= is REV in gl/surveyor.js: the same address, or the download is wasted
 const PAGES = {
   home: {
     code: () => [import('../gl/stage.js'), import('../gl/page.js'), import('../gl/hero.js'), import('../gl/cine.js'), import('../gl/window.js')],
     heavy: () => [import('@dimforge/rapier3d-compat')], // 2 MB of physics: only once the visitor is clearly heading home
-    files: ['./models/surveyor.glb', ...BASIS, './media/card-01.ktx2', './media/card-02.ktx2', './media/card-03.ktx2', './media/card-04.ktx2'],
+    files: ['./models/surveyor.glb?v=2', ...BASIS, './media/card-01.ktx2', './media/card-02.ktx2', './media/card-03.ktx2', './media/card-04.ktx2'],
   },
   'who-we-are': {
     code: () => [import('../gl/stage.js'), import('../gl/who.js')],
-    files: ['./models/surveyor-lite.glb', './models/person-1.bin', './models/person-2.bin', './models/person-3.bin', './models/person-4.bin'],
+    files: ['./models/surveyor-lite.glb?v=2', './models/person-1.bin', './models/person-2.bin', './models/person-3.bin', './models/person-4.bin'],
   },
   'what-we-do': {
     code: () => [import('../gl/stage.js'), import('../gl/page.js'), import('../gl/what.js')],

@@ -15,7 +15,9 @@ function unpack(node) {
 }
 function limb(parts, at, soft) { for (const { g } of parts) { const p = g.attributes.position, I = new Uint8Array(p.count * 4), W = new Uint8Array(p.count * 4); for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, (at + soft - p.getY(i)) / (2 * soft))), w = Math.round(t * t * (3 - 2 * t) * 255); I[i * 4 + 1] = 1; W[i * 4] = 255 - w; W[i * 4 + 1] = w; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4, true)); } return parts; }
 const mirror = (parts) => parts.map(({ g, mat, src }) => { const m = g.clone(), p = m.attributes.position.array, n = m.attributes.normal.array, i = m.index.array; for (let k = 0; k < p.length; k += 3) { p[k] *= -1; n[k] *= -1; } for (let k = 0; k < i.length; k += 3) { const t = i[k + 1]; i[k + 1] = i[k + 2]; i[k + 2] = t; } return { g: m, mat, src }; });
-const load = (file) => (cache[file] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`./models/${file}.glb`).then((f) => { const o = {}; f.scene.children.slice().forEach((c) => { o[c.name] = unpack(c); }); const armL = limb(o.arm, ELBOW, 0.085), legL = limb(o.leg, KNEE, 0.1); return { torso: o.torso, head: o.head, armL, legL, armR: mirror(armL), legR: mirror(legL) }; }));
+// The model and this code change together, and browsers keep models for a day: raise REV whenever figure.mjs changes the file.
+export const REV = 2;
+const load = (file) => (cache[file] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`./models/${file}.glb?v=${REV}`).then((f) => { const o = {}; f.scene.children.slice().forEach((c) => { o[c.name] = unpack(c); }); const armL = limb(o.arm, ELBOW, 0.085), legL = limb(o.leg, KNEE, 0.1); return { torso: o.torso, head: o.head, armL, legL, armR: mirror(armL), legR: mirror(legL) }; }));
 
 // Woven cloth: fine creases and a weave in the surface normal, from the lattice every scene already shares.
 const CLOTH = { suit: [0.0055, 1], glove: [0.004, 1], strap: [0.004, 1.6] };
