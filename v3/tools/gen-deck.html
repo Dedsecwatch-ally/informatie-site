@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><canvas></canvas><script>
+// The shared card back: contour lines in a survey-grid border, an emblem, ornamental corners. Drawn at 360x512, exported at 2x.
+function back(){const W=360,H=512,c=document.querySelector('canvas'),g=c.getContext('2d');c.width=W*2;c.height=H*2;g.scale(2,2);g.fillStyle='#0E0F14';g.fillRect(0,0,W,H);g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=1.5;g.lineCap=g.lineJoin='round';
+const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.stroke()};
+// height field, point symmetric like a card back
+const hs=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)},n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*u*(u*(u*6-15)+10);v=v*v*v*(v*(v*6-15)+10);return (hs(i,j)*(1-u)+hs(i+1,j)*u)*(1-v)+(hs(i,j+1)*(1-u)+hs(i+1,j+1)*u)*v};
+const f0=(x,y)=>n(x/88+3.3,y/88+8.1)*.72+n(x/40+21,y/40+5)*.2,f=(x,y)=>{const d=Math.hypot(x-W/2,(y-H/2));return (f0(x,y)+f0(W-x,H-y))/2+.5*Math.exp(-d*d/9000)};
+const B=39;g.save();g.beginPath();g.roundRect(B,B,W-2*B,H-2*B,6);g.clip();g.lineWidth=1.5;const st=2;
+for(let L=.2,k=0;L<1.1;L+=.036,k++){g.globalAlpha=k%4?.5:.95;g.beginPath();for(let y=B-4;y<H-B+4;y+=st)for(let x=B-4;x<W-B+4;x+=st){const a=f(x,y)-L,b=f(x+st,y)-L,c2=f(x+st,y+st)-L,d=f(x,y+st)-L,p=[];if(a*b<0)p.push([x+st*a/(a-b),y]);if(b*c2<0)p.push([x+st,y+st*b/(b-c2)]);if(c2*d<0)p.push([x+st*d/(d-c2),y+st]);if(d*a<0)p.push([x,y+st*a/(a-d)]);for(let q=0;q+1<p.length;q+=2){g.moveTo(...p[q]);g.lineTo(...p[q+1])}}g.stroke()}g.restore();
+// survey-grid border
+rr(13,13,W-26,H-26,9);rr(B,B,W-2*B,H-2*B,6);g.globalAlpha=.55;const tick=(x0,y0,dx,dy,len,nx,ny)=>{const N=Math.round(len/8.6);for(let i=0;i<=N;i++){const t=i/N*len,l=i%5===0?14:6;g.beginPath();g.moveTo(x0+dx*t,y0+dy*t);g.lineTo(x0+dx*t+nx*l,y0+dy*t+ny*l);g.stroke()}};
+tick(B+22,B-4,1,0,W-2*B-44,0,-1);tick(B+22,H-B+4,1,0,W-2*B-44,0,1);tick(B-4,B+22,0,1,H-2*B-44,-1,0);tick(W-B+4,B+22,0,1,H-2*B-44,1,0);g.globalAlpha=1;
+// corners: survey mark inside quarter arcs
+for(const[x,y,sx,sy]of[[26,26,1,1],[W-26,26,-1,1],[26,H-26,1,-1],[W-26,H-26,-1,-1]]){g.save();g.translate(x,y);g.scale(sx,sy);g.fillStyle='#0E0F14';g.beginPath();g.arc(13,13,46,0,7);g.save();g.beginPath();g.roundRect(13,13,70,70,6);g.clip();g.beginPath();g.arc(13,13,44,0,7);g.fill();for(const r of[20,28,36,44]){g.beginPath();g.arc(13,13,r,0,Math.PI/2);g.stroke()}g.beginPath();for(let a=1;a<6;a++){const t=a/6*Math.PI/2;g.moveTo(13+Math.cos(t)*36,13+Math.sin(t)*36);g.lineTo(13+Math.cos(t)*44,13+Math.sin(t)*44)}g.stroke();g.restore();g.beginPath();g.arc(0,0,6,0,7);g.moveTo(-10,0);g.lineTo(10,0);g.moveTo(0,-10);g.lineTo(0,10);g.stroke();g.restore()}
+// emblem
+g.save();g.translate(W/2,H/2);g.fillStyle='#0E0F14';g.beginPath();g.arc(0,0,66,0,7);g.fill();for(const r of[66,60,44]){g.beginPath();g.arc(0,0,r,0,7);g.stroke()}g.beginPath();for(let i=0;i<60;i++){const t=i/60*Math.PI*2,l=i%5?49:45;g.moveTo(Math.cos(t)*l,Math.sin(t)*l);g.lineTo(Math.cos(t)*54.5,Math.sin(t)*54.5)}g.stroke();g.fillStyle='#fff';g.beginPath();[[-15,-26],[15,-26],[15,-16],[5.5,-16],[5.5,16],[15,16],[15,26],[-15,26],[-15,16],[-5.5,16],[-5.5,-16],[-15,-16]].forEach(p=>g.lineTo(...p));g.closePath();g.fill();g.restore();
+return c.toDataURL('image/png')}
+</script>

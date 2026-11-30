@@ -1,0 +1,5 @@
+// The reduced-motion still of the reel, at its 5 second peak. Run `npm run preview` first.
+import fs from 'node:fs'; import path from 'node:path'; import { open } from './cdp.mjs';
+const b = await open({ w: 1440, h: 900 }); await b.nav('http://localhost:4174/index.html?capture', 12000);
+const d = await b.ev(`(()=>{__hold(true);const R=__get().page.reel,r=R.renderer;R.setSize(1600,762);R.uniforms.uTime.value=5;R.uniforms.uScrim.value=0;R.uniforms.uPush.value=R.uniforms.uHover.value=0;R.render();const a=new Uint8Array(1600*762*4);r.readRenderTargetPixels(R.rt,0,0,1600,762,a);const c=document.createElement('canvas');c.width=1600;c.height=762;const x=c.getContext('2d'),m=x.createImageData(1600,762);for(let y=0;y<762;y++)m.data.set(a.subarray((761-y)*6400,(762-y)*6400),y*6400);x.putImageData(m,0,0);return c.toDataURL('image/webp',.86)})()`);
+fs.writeFileSync(path.resolve(import.meta.dirname, '../public/media/reel-still.webp'), Buffer.from(d.split(',')[1], 'base64')); await b.close(); console.log(b.logs.join('\n') || 'reel still rendered');

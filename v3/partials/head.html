@@ -1,0 +1,36 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F2F1F6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1D1F'/%3E%3Cpath d='M9 6h14v5h-4.5v10H23v5H9v-5h4.5V11H9z' fill='%23F2F1F6'/%3E%3C/svg%3E">
+<script>
+// Refresh always starts again from the top of the home page.
+(function () {
+  var nt = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; if (!nt || nt.type !== 'reload') return; var r = document.documentElement;
+  try { sessionStorage.removeItem('route'); sessionStorage.removeItem('land'); } catch (e) {}
+  if (r.dataset.page !== 'home') { r.style.visibility = 'hidden'; location.replace('./index.html' + location.search); return; }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  // held at the top until the page has opened, whatever tries to restore the old position
+  var loaded = 0; addEventListener('load', function () { loaded = performance.now(); });
+  (function top() { history.scrollRestoration = 'manual'; if (scrollY) scrollTo(0, 0); if (!loaded || performance.now() - loaded < 300 || r.classList.contains('loading')) requestAnimationFrame(top); else history.scrollRestoration = 'auto'; })();
+})();
+</script>
+<script>
+(function () {
+  var r = document.documentElement, ok = false;
+  try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  var still = /[?&]static\b/.test(location.search) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  r.classList.add('js');
+  if (!ok) r.classList.add('no-gl');
+  if (ok && !still) r.classList.remove('static');
+  try {
+    if (!r.classList.contains('static')) {
+      var nt = performance.getEntriesByType && performance.getEntriesByType('navigation')[0], rt = sessionStorage.getItem('route') || (nt && nt.type === 'back_forward' ? 'back' : '');
+      if (rt) { r.classList.add('arriving'); r.dataset.route = rt; }
+      else if (r.dataset.page === 'home' || !sessionStorage.getItem('seen')) r.classList.add('loading');
+    }
+  } catch (e) {}
+  // Failsafe: if the app never boots, show the static page instead of a blank one.
+  setTimeout(function () { if (!window.__booted) { r.classList.add('static'); r.classList.remove('loading', 'arriving', 'js'); } }, 6000);
+})();
+</script>
+<link rel="stylesheet" href="/src/style.css">
