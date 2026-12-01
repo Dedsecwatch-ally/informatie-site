@@ -31,17 +31,18 @@ export class Stage {
     this.mk = mk;
     this.down = mk(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float first; vec3 s(vec2 o){ vec3 c=texture2D(t,vUv+o*px).rgb; if(first>.5){ c=min(c,vec3(24.)); float l=max(c.r,max(c.g,c.b)); c*=max(l-.95,0.)/max(l,1e-3); } return c; } void main(){ gl_FragColor=vec4((s(vec2(0))*4.+s(vec2(1,1))+s(vec2(-1,1))+s(vec2(1,-1))+s(vec2(-1,-1)))/8.,1.); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
     this.up = mk(`varying vec2 vUv; uniform sampler2D t,b; uniform vec2 px; vec3 s(vec2 o){ return texture2D(t,vUv+o*px).rgb; } void main(){ vec3 c=s(vec2(-2,0))+s(vec2(2,0))+s(vec2(0,2))+s(vec2(0,-2))+2.*(s(vec2(1,1))+s(vec2(-1,1))+s(vec2(1,-1))+s(vec2(-1,-1))); gl_FragColor=vec4(c/12.+texture2D(b,vUv).rgb,1.); }`, { t: { value: null }, b: { value: null }, px: { value: new THREE.Vector2() } });
-    this.final = mk(`precision highp float; varying vec2 vUv; uniform sampler2D t,bl; uniform float uTime,uRgb,uBloom,uHalo,uExp,uFlash,uVig,uGlitch,uFade; uniform vec3 uGrade; uniform vec2 uRes; ${ENC}
+    this.final = mk(`precision highp float; varying vec2 vUv; uniform sampler2D t,bl; uniform float uTime,uRgb,uBloom,uHalo,uExp,uFlash,uVig,uGlitch,uFade,uRadial; uniform vec3 uGrade; uniform vec2 uRes; ${ENC}
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){ vec2 uv=vUv,c=uv-.5; float T=floor(uTime*14.);
         float row=floor(uv.y*38.); float g=step(1.-.10*uGlitch,h(vec2(row,T)))*uGlitch; uv.x+=(h(vec2(T,row))-.5)*.05*g;
         vec2 d=c*dot(c,c)*uRgb*.09+vec2(g*.006,0.);
         vec3 col=vec3(texture2D(t,uv+d).r,texture2D(t,uv).g,texture2D(t,uv-d).b);
+        if(uRadial>.002){ float j=h(gl_FragCoord.xy+T); vec3 s=vec3(0.); for(int i=0;i<10;i++){ float k=1.-uRadial*(float(i)+j)/10.; vec2 q=c*k+.5; s+=vec3(texture2D(t,q+d).r,texture2D(t,q).g,texture2D(t,q-d).b); } col=s*.1; }
         vec3 b=vec3(texture2D(bl,uv+d*2.).r,texture2D(bl,uv).g,texture2D(bl,uv-d*2.).b); col+=b*uBloom;
         vec2 asp=vec2(uRes.x/uRes.y,1.); float r=length(c*asp); float ring=(r-.36)/.05;
         vec3 rain=clamp(abs(fract(vec3(0.,.33,.66)+ring*.42+.1)*6.-3.)-1.,0.,1.); col+=rain*exp(-ring*ring*1.3)*uHalo*(.6+.4*sin(atan(c.y,c.x)*3.+uTime*.6));
         col*=uGrade*uExp; col=aces(col); col=enc(col); col*=1.-uVig*dot(c,c)*1.6; col=mix(col,vec3(1.),uFlash); col*=uFade; col+=(h(gl_FragCoord.xy+fract(uTime)*71.)-.5)*.03;
-        gl_FragColor=vec4(col,1.); }`, { t: { value: null }, bl: { value: null }, uTime: { value: 0 }, uRgb: { value: 0 }, uBloom: { value: 0.5 }, uHalo: { value: 0 }, uExp: { value: 1 }, uFlash: { value: 0 }, uVig: { value: 0.4 }, uGlitch: { value: 0 }, uFade: { value: 1 }, uGrade: { value: new THREE.Color(1, 1, 1) }, uRes: { value: new THREE.Vector2() } });
+        gl_FragColor=vec4(col,1.); }`, { t: { value: null }, bl: { value: null }, uTime: { value: 0 }, uRgb: { value: 0 }, uBloom: { value: 0.5 }, uHalo: { value: 0 }, uExp: { value: 1 }, uFlash: { value: 0 }, uVig: { value: 0.4 }, uGlitch: { value: 0 }, uFade: { value: 1 }, uRadial: { value: 0 }, uGrade: { value: new THREE.Color(1, 1, 1) }, uRes: { value: new THREE.Vector2() } });
     this.perf = { n: 0, t: 0, good: 0, drops: 0, hold: 180 }; this.resize();
   }
   resize() {
@@ -65,7 +66,7 @@ export class Stage {
     let src = this.rt; this.mips.forEach((m, i) => { const u = this.down.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; this.blit(this.down, m); src = m; });
     for (let i = 3; i >= 0; i--) { const u = this.up.uniforms; u.t.value = src.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / src.width, 1 / src.height); this.blit(this.up, this.ups[i]); src = this.ups[i]; }
     const u = this.final.uniforms; u.t.value = this.rt.texture; u.bl.value = src.texture; u.uTime.value = this.time;
-    const d = { uRgb: 0.4, uBloom: 0.35, uHalo: 0, uExp: 1, uFlash: 0, uVig: 0.5, uGlitch: 0, uFade: 1 }; for (const k in d) u[k].value = look[k] ?? d[k]; u.uGrade.value.copy(look.uGrade || (this._w ||= new THREE.Color(1, 1, 1)));
+    const d = { uRgb: 0.4, uBloom: 0.35, uHalo: 0, uExp: 1, uFlash: 0, uVig: 0.5, uGlitch: 0, uFade: 1, uRadial: 0 }; for (const k in d) u[k].value = look[k] ?? d[k]; u.uGrade.value.copy(look.uGrade || (this._w ||= new THREE.Color(1, 1, 1)));
     this.blit(this.final, target);
   }
   // Resolution follows sustained load, in few steps, and settles: it never bounces up and down.

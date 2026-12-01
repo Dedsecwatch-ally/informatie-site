@@ -36,7 +36,7 @@ h1,h2{font-weight:500;letter-spacing:-.042em;line-height:1.02;text-wrap:balance}
 @keyframes wave{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
 html[data-tone=dark] .bar .pill.dark{background:#fff;color:var(--ink)}html[data-tone=dark] .bar .pill.light,html[data-tone=dark] .sound{background:#2a2b2f;color:#fff}
 html[data-tone=dark] :focus-visible{outline-color:#fff}
-html:is(.in-room,.in-night) .mark{mix-blend-mode:normal}
+html.in-room .mark{mix-blend-mode:normal}
 .tick{position:fixed;right:10px;top:50%;height:120px;width:2px;margin-top:-60px;background:rgba(128,128,134,.28);z-index:60}.tick i{position:absolute;left:0;top:0;width:2px;height:28px;background:var(--verm);transform:translateY(calc(var(--p,0)*92px))}
 /* menu */
 .menu{position:fixed;inset:0;z-index:65;background:var(--bg);padding:120px var(--pad) 48px;overflow:auto;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:40px 64px;align-items:end;visibility:hidden;clip-path:inset(0 0 100% 0);transition:clip-path .85s var(--ease),visibility 0s .85s}
@@ -67,7 +67,7 @@ html.js:not(.static):not(.fx-on) :is(.hero h1,.work-head h2,.work-head p,.phil h
 /* hero */
 .hero{min-height:100svh;padding:22px var(--pad) 0;display:grid;grid-template-rows:auto 1fr auto;row-gap:clamp(20px,3.4vh,36px)}
 .hero h1{margin-left:clamp(0px,16.5vw,260px);max-width:15.5em;font-size:clamp(1.7rem,2.75vw,2.95rem);line-height:1.1;letter-spacing:-.038em;padding-top:8px}
-.hero-card{border-radius:24px;overflow:hidden;min-height:54svh;position:relative;background:#dcdae6}html:not(.static) .hero-card{background:none}
+.hero-card{border-radius:24px;overflow:hidden;min-height:54svh;position:relative;background:#0e1016}html:not(.static) .hero-card{background:none}
 .hero-foot{position:relative;height:74px}.plus{display:flex;justify-content:space-between;height:100%;align-items:center;font:400 20px/1 var(--sans);color:var(--ink)}.plus i{font-style:normal;width:0;display:flex;justify-content:center}.plus i:nth-child(3){visibility:hidden}
 .cue{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:44px;display:flex;align-items:center;font-weight:500;font-size:15px;text-decoration:none;white-space:nowrap}
 /* reel */

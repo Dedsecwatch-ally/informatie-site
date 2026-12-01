@@ -79,15 +79,15 @@ function dom() {
   set(tick, '--p', (y / Math.max(1, document.documentElement.scrollHeight - vh)).toFixed(4));
   let dark = PAGE === 'who';
   if (cine) {
-    const r = cR, p = clamp(-r.top / Math.max(1, r.height - vh)); S.cine = p; const k = r.top / vh; S.k = k; S.cineOn = k < (still ? 0.28 : 0.4); S.horizon = ss(-0.16, 0.42, k); root.classList.toggle('in-night', !still && p > 0.929 && p < 0.965); const b = cineBits;
-    root.classList.toggle('in-room', p > 0.705 && p < 0.84 && S.cineOn); set(b.h, '--o', (S.cineOn ? ss(0.015, 0.06, p) * (1 - ss(0.112, 0.142, p)) : 0).toFixed(3));
+    const r = cR, p = clamp(-r.top / Math.max(1, r.height - vh)); S.cine = p; const k = r.top / vh; S.k = k; S.cineOn = k < (still ? 0.28 : 0.4); S.horizon = ss(-0.16, 0.42, k); const b = cineBits;
+    root.classList.toggle('in-room', !still && p > 0.705 && p < 0.965 && S.cineOn); set(b.h, '--o', (S.cineOn ? ss(0.015, 0.06, p) * (1 - ss(0.112, 0.142, p)) : 0).toFixed(3));
     set(b.w, '--o', (still ? ss(0.15, 0.17, p) * (1 - ss(0.27, 0.31, p)) : 0).toFixed(3));
     b.l.forEach((l, i) => { const m = (CH[i] + CH[i + 1]) / 2, k = 1 - ss(0.024, 0.05, Math.abs(p - m)); set(l, '--o', k.toFixed(3)); set(l, '--ty', ((m - p) * 400).toFixed(1) + 'px'); set(l, 'visibility', k > 0.01 ? 'visible' : 'hidden'); });
-    const go = ss(0.982, 0.994, p); set(b.g, '--o', go.toFixed(3)); set(b.g, '--v', go > 0.02 ? 'visible' : 'hidden');
-    const e1 = ss(0.95, 0.972, p), e2 = ss(0.958, 0.98, p);
+    const go = ss(0.987, 0.996, p); set(b.g, '--o', go.toFixed(3)); set(b.g, '--v', go > 0.02 ? 'visible' : 'hidden');
+    const e1 = ss(0.968, 0.984, p), e2 = ss(0.974, 0.99, p);
     set(cineEnd, '--o', Math.max(e1, still ? ss(0.97, 0.99, p) : 0).toFixed(3)); set(cineEnd, '--o1', e1.toFixed(3)); set(cineEnd, '--o2', e2.toFixed(3)); set(cineEnd, '--v', e1 > 0.01 || still ? 'visible' : 'hidden');
     if (still) { const at = [0.25, 0.33, 0.44, 0.545, 0.65, 0.78, 0.91, 0.99]; b.s.forEach((im, i) => { const lo = i ? (at[i - 1] + at[i]) / 2 : -1, hi = i < 7 ? (at[i] + at[i + 1]) / 2 : 2; set(im, '--o', (ss(lo - 0.02, lo + 0.02, p) * (1 - ss(hi - 0.02, hi + 0.02, p))).toFixed(3)); }); }
-    const pull = p > 0.845 && p < 0.929; dark = k < 0.82 && !pull && r.bottom > 80;
+    dark = k < 0.82 && r.bottom > 80;
     if (p < 0.97) set(cineBits.g, '--v', 'hidden');
   }
   const sr = sR, nr = nR; if (sr.top < 60) dark = false; if (nr.top < 60) dark = true; root.classList.toggle('over-foot', sr.top < 60 && nr.top >= 60 && !nav.isOpen());
@@ -141,8 +141,8 @@ async function boot() {
     if (!opening) progress = 0.6;
     if (PAGE === 'home') {
       const { Hero } = await import('./gl/hero.js'); hero = new Hero(stage); page.addCloth($('[data-hero]'), $('[data-slot]')); reelPage = page; sync(); if (import.meta.env.DEV && /[?&]export\b/.test(location.search)) import('./gl/reel-export.js').then((x) => x.reelExport()); win = new (await import('./gl/window.js')).Window(stage, $('.win'), $('.phil-stage'));
-      page.addRibbon($('.reel'), [[0.75, -0.25, -0.5], [0.42, 0.12, -0.42], [-0.1, 0.3, -0.3], [-0.48, 0.56, -0.24], [-0.34, 0.86, -0.2], [0.02, 0.8, -0.28], [0.36, 0.5, -0.34], [0.95, 0.3, -0.5]], { color: '#D9472B', radius: 0.027, fly: true }); // only while the card is in flight
-      page.addRibbon(phil, [[-0.72, 0.3, -0.1], [-0.4, 0.34, -0.1], [-0.12, 0.5, 0.09], [0.1, 0.72, 0.07], [0.3, 0.64, -0.09], [0.26, 0.4, -0.1], [0.04, 0.44, 0.09], [-0.12, 0.74, 0.1], [-0.3, 1.0, -0.08], [-0.16, 1.2, -0.1], [0.0, 1.3, 0.08], [0.02, 1.62, 0.06], [-0.2, 1.8, -0.08], [-0.4, 1.66, -0.1], [-0.75, 1.9, -0.2]], { color: '#F3BDB1', radius: 0.0185, from: 0.14, to: 0.74 });
+      page.addRibbon($('.reel'), [[0.75, -0.25, -0.125], [0.42, 0.12, -0.105], [-0.1, 0.3, -0.075], [-0.48, 0.56, -0.06], [-0.34, 0.86, -0.05], [0.02, 0.8, -0.07], [0.36, 0.5, -0.085], [0.95, 0.3, -0.125]], { radius: 0.0135, fly: true }); // only while the card is in flight
+      page.addRibbon(phil, [[-0.72, 0.3, -0.025], [-0.4, 0.34, -0.025], [-0.12, 0.5, 0.0225], [0.1, 0.72, 0.0175], [0.3, 0.64, -0.0225], [0.26, 0.4, -0.025], [0.04, 0.44, 0.0225], [-0.12, 0.74, 0.025], [-0.3, 1.0, -0.02], [-0.16, 1.2, -0.025], [0.0, 1.3, 0.02], [0.02, 1.62, 0.015], [-0.2, 1.8, -0.02], [-0.4, 1.66, -0.025], [-0.75, 1.9, -0.05]], { radius: 0.011, from: 0.14, to: 0.74 });
     }
     if (page && fine && $('.cards')) { root.classList.add('gl-cards'); page.addCards($$('.media')); }
     if (whatUI) { const { What } = await import('./gl/what.js'); what = new What(stage, whatUI); await what.init(); whatUI.bind(what); if (/[?&]capture/.test(location.search)) window.__what = what; }
@@ -159,7 +159,7 @@ async function boot() {
   // liquid trail: every hover pointer, in its lighter form on tablets
   if (fine) import('./gl/fluid.js').then(({ Fluid }) => { const f = new Fluid(stage, PAGE === 'who' ? 16 : 20, low ? 1 : 0), skip = (t) => S.reel || page?.full > 0 || nav.isOpen() || !!t?.closest?.('input,textarea,select,video,dialog,.menu,.field,.reel-play'); fluid = f; (window.requestIdleCallback || setTimeout)(() => f.warm()); addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.pointerType === 'pen') f.move(e.clientX, e.clientY, skip(e.target)); }, { passive: true }); document.addEventListener('mouseleave', () => f.leave()); if (debug) window.__fluid = f; }).catch(console.error);
   // pointer and touch
-  let nx = 0, ny = 0; const card = $('[data-hero]');
+  let nx = 0, ny = 0, tilt = 0; const card = $('[data-hero]');
   const move = (x, y) => { nx = (x / innerWidth) * 2 - 1; ny = 1 - (y / innerHeight) * 2; cin?.ptr.set(nx, ny); who?.point(nx, ny); what?.ptr.set(nx, ny); if (hero && card) { const r = card.getBoundingClientRect(), u = (x - r.left) / r.width, v = 1 - (y - r.top) / r.height; if (u > 0 && u < 1 && v > 0 && v < 1) hero.pointer(u, v); else hero.pointer(null); } };
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { move(e.clientX, e.clientY); page?.pointReel(e.clientX, e.clientY, !!e.target.closest?.('.reel-btn')); } }, { passive: true }); document.addEventListener('mouseleave', () => { hero?.pointer(null); page?.pointReel(-1e5, 0, false); });
   addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY), { passive: true }); addEventListener('touchend', () => hero?.pointer(null), { passive: true });
@@ -184,7 +184,7 @@ async function boot() {
         if (who) who.render(S, dt);
         else if (S.cineOn && cin) cin.render(S.cine, dt, { earth: S.horizon });
         else if (S.cineOn) { const r = stage.renderer; r.setRenderTarget(null); r.setClearColor(0, 1); r.clear(); }
-        else { if (what) { if (!/(loading|arriving)/.test(root.className)) what.enter(); what.update(dt, stage.time, whatUI.scroll()); } if (globe) { if (!/(loading|arriving)/.test(root.className)) globe.enter(); globe.update(dt, stage.time); } const heroOn = hero && scrollY < vh * 1.3; page.update(dt, lenis?.velocity || 0, hero?.out.texture); if (heroOn) { hero.update(dt, nx); hero.render(); } if (cin && warm < WARM.length && (!opening || warmed) && (wait = (wait + 1) % (warmed ? 1 : 4)) === 0) { cin.render(WARM[warm++], 0.016); if (warm === WARM.length) { cin.render(0, 0.016, { open: 0, earth: 1, target: win.target() }); win.draw(true); warmed?.(); } } page.render(); if (win) { const g = win.place(); if (phLead) { set(phLead, 'opacity', (1 - ss(0.02, 0.3, g)).toFixed(3)); set(phLead, 'transform', `translateX(${(ss(0, 0.5, g) * 12).toFixed(2)}vw)`); } if (win.on) { if (cin) cin.render(0, dt, { open: g, earth: S.horizon, target: win.target() }); win.draw(!!cin); } } }
+        else { if (what) { if (!/(loading|arriving)/.test(root.className)) what.enter(); what.update(dt, stage.time, whatUI.scroll()); } if (globe) { if (!/(loading|arriving)/.test(root.className)) globe.enter(); globe.update(dt, stage.time); } page.update(dt, lenis?.velocity || 0, hero?.out.texture); const heroOn = hero && scrollY < vh * 1.3 && page.p < 0.5; /* past half way the card shows only the reel */ if (heroOn) { const fly = page.p > 0.04; if (fly) hero.pointer(null); else tilt = nx; /* in flight the pile is let go */ hero.update(dt, tilt); hero.render(); } if (cin && warm < WARM.length && (!opening || warmed) && (wait = (wait + 1) % (warmed ? 1 : 4)) === 0) { cin.render(WARM[warm++], 0.016); if (warm === WARM.length) { cin.render(0, 0.016, { open: 0, earth: 1, target: win.target() }); win.draw(true); warmed?.(); } } page.render(); if (win) { const g = win.place(); if (phLead) { set(phLead, 'opacity', (1 - ss(0.02, 0.3, g)).toFixed(3)); set(phLead, 'transform', `translateX(${(ss(0, 0.5, g) * 12).toFixed(2)}vw)`); } if (win.on) { if (cin) cin.render(0, dt, { open: g, earth: S.horizon, target: win.target() }); win.draw(!!cin); } } }
       }
       if (what && siteOn) { what.draw(stage.time); whatUI.labels(); }
       if (globe && siteOn) globe.draw();

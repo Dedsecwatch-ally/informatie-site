@@ -17,6 +17,16 @@ const CLOTH_F = `precision highp float; varying vec2 vUv; varying vec3 vN; unifo
 void main(){ vec2 q=abs(vUv-.5)*uSize-(uSize*.5-uRad); float sd=length(max(q,0.))+min(max(q.x,q.y),0.)-uRad; float al=1.-smoothstep(-.7,.7,sd); if(al<.01) discard;
   float asp=uSize.x/uSize.y; vec2 u=vUv-.5; if(asp>uBAsp) u.y*=uBAsp/asp; else u.x*=asp/uBAsp; vec3 c=mix(texture2D(uA,vUv).rgb,texture2D(uB,u+.5).rgb,uMix);
   vec3 n=normalize(vN); if(!gl_FrontFacing){ n=-n; c=mix(c,vec3(.93,.92,.95),.75); } float l=.5+.5*dot(n,normalize(vec3(-.3,.6,.75))); c*=mix(1.,mix(.62,1.10,l),uLit); c+=pow(max(dot(n,normalize(vec3(-.35,.5,.8))),0.),40.)*.28*uLit; c*=uDim; gl_FragColor=vec4(c,al); }`;
+// Ribbons: a flat stroke, sky blue where it starts and pale cyan where it ends. Swap colours here.
+// Informatie vermilion: { start: '#5e1608', mid: '#d9472b', end: '#f7b9a8' }
+const RIBBON_PALETTE = { start: '#2eb7e1', mid: '#4edded', end: '#6ff3f5' };
+const SEG = 420, RAD = 20, IDX = RAD * 6; // steps along a ribbon, around it, and indices per step
+// Depth follows the length, not the shape: where a ribbon crosses itself the later stroke lies on top, and all of it stays behind the card.
+const RIBBON_V = `uniform float uAt,uW; varying float vT; void main(){ vT=uAt<0.?uv.x:uAt; vec4 v=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*v; vec4 d=projectionMatrix*vec4(v.xy,v.z+uW*(.3*vT-.5),1.); gl_Position.z=d.z/d.w*gl_Position.w; }`;
+const RIBBON_F = `varying float vT; uniform vec3 uA,uB,uC; uniform float uAlpha; uniform vec2 uCut; void main(){ if(vT<uCut.x||vT>uCut.y) discard; vec3 c=vT<.55?mix(uA,uB,smoothstep(0.,.55,vT)):mix(uB,uC,smoothstep(.55,1.,vT)); gl_FragColor=vec4(c,uAlpha);
+#include <colorspace_fragment>
+}`;
+const ribbonMat = new THREE.ShaderMaterial({ vertexShader: RIBBON_V, fragmentShader: RIBBON_F, transparent: true, depthWrite: true, toneMapped: false, fog: false, uniforms: { uAt: { value: -1 }, uCut: { value: new THREE.Vector2(0, 1) }, uW: { value: 1 }, uAlpha: { value: 1 }, uA: { value: new THREE.Color(RIBBON_PALETTE.start) }, uB: { value: new THREE.Color(RIBBON_PALETTE.mid) }, uC: { value: new THREE.Color(RIBBON_PALETTE.end) } } });
 // Mirrors the CSS frame: perspective(1200px) translateY rotateX scale about the bottom centre.
 const CARD_V = `uniform vec2 uView; uniform vec4 uRect,uT; uniform float uVel; varying vec2 vUv; void main(){ vUv=uv; vec2 o=uRect.xy+uRect.zw*vec2(.5,1.),q=vec2(uv.x-.5,-uv.y)*uRect.zw*uT.y; float Z=q.y*sin(uT.z),Y=q.y*cos(uT.z)+uT.x,f=1200./(1200.-Z); vec2 p=o+vec2(q.x,Y)*f; p.y+=sin(uv.x*3.14159)*uVel; float w=1./f; gl_Position=vec4(vec2(p.x/uView.x*2.-1.,1.-p.y/uView.y*2.)*w,0.,w); }`;
 const CARD_F = `precision highp float; varying vec2 vUv; uniform sampler2D uTex; uniform vec4 uRect; uniform vec2 uMouse; uniform float uFx,uZoom,uShift,uRad,uHover,uTime,uAlpha,uFlip,uVivid,uWipe,uWr; uniform vec2 uWc; uniform vec3 uAcc; ${ENC}
@@ -27,8 +37,7 @@ void main(){ vec2 asp=vec2(uRect.z/uRect.w,1.),d=(vUv-uMouse)*asp; float r=lengt
 
 export class Page {
   constructor(stage) {
-    this.stage = stage; this.scene = new THREE.Scene(); this.scene.environment = stage.env; this.cam = new THREE.PerspectiveCamera(35, 1, 10, 9000); this.cards = []; this.ribbons = [];
-    const l = new THREE.DirectionalLight('#fff', 1.4); l.position.set(-400, 900, 900); this.scene.add(l);
+    this.stage = stage; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(35, 1, 10, 9000); this.cards = []; this.ribbons = [];
   }
   resize() { const { w, h } = this.stage; this.cam.aspect = w / h; this.cam.position.z = h / 2 / Math.tan((17.5 * Math.PI) / 180); this.cam.far = this.cam.position.z + 4000; this.cam.updateProjectionMatrix(); this.ribbons.forEach((r) => this.shape(r)); }
   addCloth(hero, slot) {
@@ -37,11 +46,23 @@ export class Page {
     this.cloth = { mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 72, 48), m), u: m.uniforms, hero, slot, vel: 0 }; this.cloth.mesh.frustumCulled = false; this.cloth.mesh.renderOrder = 2; this.scene.add(this.cloth.mesh);
   }
   // pts: [x in viewport widths from centre, y in viewport heights from the section top, z in viewport widths]
-  addRibbon(el, pts, { color, radius, from, to, fly }) {
-    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.8 });
-    const r = { el, pts, radius, from, to, fly, mesh: new THREE.Mesh(new THREE.BufferGeometry(), mat) }; r.mesh.frustumCulled = false; r.cap = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), mat); r.cap.frustumCulled = false; r.mesh.add(r.cap); if (fly) { r.cap0 = r.cap.clone(); r.mesh.add(r.cap0); } this.ribbons.push(r); this.scene.add(r.mesh); this.shape(r);
+  addRibbon(el, pts, { radius, from, to, fly, opacity = 1 }) {
+    const r = { el, pts, radius, from, to, fly, parts: [] }, ball = new THREE.SphereGeometry(1, 28, 20);
+    const part = (geo, at) => { const mat = ribbonMat.clone(), m = new THREE.Mesh(geo, mat); mat.uniforms.uAt.value = at; mat.uniforms.uAlpha.value = opacity; m.frustumCulled = false; r.parts.push(m);
+      if (opacity < 1) { const d = ribbonMat.clone(), z = new THREE.Mesh(geo, d); d.uniforms = mat.uniforms; d.colorWrite = false; z.renderOrder = -1; z.frustumCulled = false; m.add(z); } // depth first, so a see-through ribbon never shows through itself
+      return m; };
+    r.mesh = part(new THREE.BufferGeometry(), -1); r.cap0 = part(ball, 0); r.cap = part(ball, 1); r.mesh.add(r.cap0, r.cap); this.ribbons.push(r); this.scene.add(r.mesh); this.shape(r);
   }
-  shape(r) { const { w, h } = this.stage, c = new THREE.CatmullRomCurve3(r.pts.map(([x, y, z]) => new THREE.Vector3(x * w, -y * h, z * w)), false, 'centripetal'); r.curve = c; r.R = Math.max(16, r.radius * w); r.mesh.geometry.dispose(); r.mesh.geometry = new THREE.TubeGeometry(c, 420, Math.max(16, r.radius * w), 28); }
+  shape(r) {
+    const { w, h } = this.stage; if (r.w === w && r.h === h) return; r.w = w; r.h = h; // a change of resolution alone keeps the shape
+    const R = r.R = Math.max(16, r.radius * w), c = r.curve = new THREE.CatmullRomCurve3(r.pts.map(([x, y, z]) => new THREE.Vector3(x * w, -y * h, z * w)), false, 'centripetal'), g = (c.arcLengthDivisions = 1200, new THREE.TubeGeometry(c, SEG, R, RAD));
+    r.mesh.geometry.dispose(); r.mesh.geometry = g; r.mesh.children.forEach((m) => { if (m.renderOrder < 0) m.geometry = g; }); r.parts.forEach((m) => { m.material.uniforms.uW.value = w; }); this.cut(r, r.s0 || 0, r.s1 || 0);
+  }
+  // Shows the ribbon from s0 to s1 (0..1), each cap in the colour of its end. The draw range is whole steps; the shader trims the rest, so the ends glide.
+  cut(r, s0, s1) { const i = Math.floor(s0 * SEG); r.mesh.geometry.setDrawRange(i * IDX, (Math.ceil(s1 * SEG) - i) * IDX); r.mesh.material.uniforms.uCut.value.set(s0, s1); this.end(r, r.cap0, s0); this.end(r, r.cap, s1); }
+  // The ends follow the scroll with a little give, which hides its whole-pixel steps.
+  glide(r, a, b, dt) { if (r.s1 === undefined) { r.s0 = a; r.s1 = b; } else { r.s0 = damp(r.s0, a, 14, dt); r.s1 = damp(r.s1, b, 14, dt); if (Math.abs(r.s0 - a) < 2e-5) r.s0 = a; if (Math.abs(r.s1 - b) < 2e-5) r.s1 = b; } r.mesh.visible = r.s1 - r.s0 > 5e-4; if (r.mesh.visible) this.cut(r, r.s0, r.s1); }
+  end(r, m, t) { m.scale.setScalar(r.R); r.curve.getPointAt(t, m.position); m.material.uniforms.uAt.value = t; }
   addCards(els) {
     const ktx = ktx2(this.stage); const geo = new THREE.PlaneGeometry(1, 1, 24, 1); this.cardScene = new THREE.Scene();
     els.forEach((el) => {
@@ -66,11 +87,11 @@ export class Page {
       if ((this.reelOn || F > 0) && u.uMix.value > 0) this.drawReel(dt, b, F);
       this.place(c.mesh, q); c.mesh.rotation.set(-0.42 * bell - out * 0.2, 0.30 * bell, 0.17 * bell - out * 0.12); c.mesh.position.z = bell * w * 0.02;
     }
-    for (const r of this.ribbons) { const q = r.el.getBoundingClientRect(), on = q.top < h * 1.6 && q.bottom > -h * 0.9; r.mesh.visible = on; if (!on) continue; r.mesh.position.y = h / 2 - q.top;
+    for (const r of this.ribbons) { const q = r.el.getBoundingClientRect(), on = q.top < h * 1.6 && q.bottom > -h * 0.9; if (!on) { r.mesh.visible = false; r.s1 = undefined; continue; } r.mesh.position.y = h / 2 - q.top;
       if (r.fly) { // drawn in as the card leaves the hero, drawn out through its far end before the card settles
-        const a = ss(0.1, 0.62, this.p), b = ss(0.46, 0.84, this.p), s0 = Math.floor(420 * b), s1 = Math.floor(420 * a); r.mesh.visible = this.p > 0.1 && this.p < 0.84 && s1 > s0; if (!r.mesh.visible) continue; r.mesh.geometry.setDrawRange(s0 * 168, (s1 - s0) * 168); for (const [m, s] of [[r.cap, s1], [r.cap0, s0]]) { m.scale.setScalar(r.R); r.curve.getPointAt(s / 420, m.position); } continue;
+        this.glide(r, ss(0.46, 0.84, this.p), ss(0.1, 0.62, this.p), dt); continue;
       }
-      const t = clamp((h - q.top) / (q.height + h)); const n = r.mesh.geometry.index.count, d = ss(r.from, r.to, t); r.mesh.geometry.setDrawRange(0, Math.floor((n * d) / 168) * 168); r.cap.scale.setScalar(r.R); r.curve.getPointAt(clamp(Math.floor(420 * d) / 420), r.cap.position); r.cap.visible = d > 0.003 && d < 0.998; }
+      const t = clamp((h - q.top) / (q.height + h)); this.glide(r, 0, ss(r.from, r.to, t), dt); }
     this.cardsOn = false;
     for (const k of this.cards) { const q = k.el.getBoundingClientRect(), on = q.bottom > -80 && q.top < h + 80 && k.u.uTex.value; k.mesh.visible = !!on; if (!on) continue; this.cardsOn = true; const u = k.u, e = (r) => 1 - Math.exp(-dt * r); if (k.cs) { u.uWipe.value = +k.cs.getPropertyValue('--wipe') || 0; if (u.uWipe.value > 0) { u.uWc.value.set(parseFloat(k.el.style.getPropertyValue('--wx')) || q.width / 2, parseFloat(k.el.style.getPropertyValue('--wy')) || q.height / 2); u.uWr.value = parseFloat(k.el.style.getPropertyValue('--wr')) || q.width; } } const fx = k.el._fx; if (fx) { const bq = k.el.parentElement.getBoundingClientRect(); u.uRect.value.set(bq.left, bq.top, k.el.offsetWidth, k.el.offsetHeight); u.uT.value.set(fx.y, fx.s * fx.xs, (fx.rx * Math.PI) / 180, 0); u.uFx.value = 1; u.uZoom.value = fx.z + fx.h; u.uShift.value = (fx.i / 100) / (fx.z + fx.h); u.uRad.value = fx.r; } else u.uRect.value.set(q.left, q.top, q.width, q.height); u.uView.value.set(w, h); u.uTime.value = T; u.uHover.value = lerp(u.uHover.value, k.hover, e(6)); u.uMouse.value.x = lerp(u.uMouse.value.x, k.mx, e(8)); u.uMouse.value.y = lerp(u.uMouse.value.y, k.my, e(8)); u.uVel.value = lerp(u.uVel.value, clamp(vel * 0.3, -20, 20), e(8)); if (fx) { k.lit = lerp(k.lit || 0, 1, e(5)); u.uAlpha.value = fx.o * fx.xo * k.lit; } else u.uAlpha.value = 1; }
   }
