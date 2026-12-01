@@ -20,7 +20,10 @@ const job = (w, p) => Promise.resolve(p).catch(console.error).then((r) => { prog
 if (PAGE === 'home' && !isStatic()) ['stage', 'page', 'hero', 'cine'].forEach((n) => ({ stage: () => import('./gl/stage.js'), page: () => import('./gl/page.js'), hero: () => Promise.all([import('./gl/hero.js'), import('@dimforge/rapier3d-compat')]), cine: () => import('./gl/cine.js') })[n]().catch(() => {}));
 loader(() => progress, () => onOpen?.()); rolls(); news(); soundToggle();
 let lenis = null;
-if (!isStatic()) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.9 }); gsap.ticker.add((t) => lenis?.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
+// A hard flick cannot rush the page: the target may run only RUSH screens ahead of the view, and the glide covers about six times that lead each second.
+const RUSH = 0.28;
+const pace = (d) => { if (!lenis || !d.deltaY || !d.event.type.includes('wheel')) return; const s = Math.sign(d.deltaY), room = innerHeight * RUSH - s * (lenis.targetScroll - lenis.animatedScroll); d.deltaY = s * Math.min(Math.abs(d.deltaY), Math.max(0.01, room)); }; // never 0: Lenis would hand the event back to the browser
+if (!isStatic()) { lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 0.9, virtualScroll: pace }); gsap.ticker.add((t) => lenis?.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
 const nav = menu(lenis), route = routes(lenis, () => nav.close()); turnPages(route); landing(lenis); cursor(); if (!isStatic()) watchLinks();
 
 // Text split into lines and words: a plain copy for assistive tech, a split copy for the eye
